@@ -117,6 +117,9 @@ struct FileConfig {
     catflix_cap_pass: Option<String>,
     enable_miruro: Option<bool>,
     miruro_base: Option<String>,
+    enable_torbox: Option<bool>,
+    torbox_api_key: Option<String>,
+    torrentio_base: Option<String>,
     tmdb_api_key: Option<String>,
     hedge_delay_ms: Option<u64>,
     stream_cache_ttl_secs: Option<u64>,
@@ -199,6 +202,9 @@ pub struct AppConfig {
     pub catflix_cap_pass: Option<String>,
     pub enable_miruro: bool,
     pub miruro_base: String,
+    pub enable_torbox: bool,
+    pub torbox_api_key: Option<String>,
+    pub torrentio_base: String,
     pub tmdb_api_key: Option<String>,
     pub hedge_delay_ms: u64,
     pub stream_cache_ttl_secs: u64,
@@ -652,6 +658,18 @@ impl AppConfig {
             .trim_end_matches('/')
             .to_string();
 
+        let torbox_api_key = env_non_empty("TORBOX_API_KEY").or(file_cfg.torbox_api_key);
+
+        let enable_torbox = parse_env_bool("ENABLE_TORBOX")?
+            .or(file_cfg.enable_torbox)
+            .unwrap_or(torbox_api_key.is_some());
+
+        let torrentio_base = env_non_empty("TORRENTIO_BASE")
+            .or(file_cfg.torrentio_base)
+            .unwrap_or_else(|| "https://torrentio.strem.fun".to_string())
+            .trim_end_matches('/')
+            .to_string();
+
         let tmdb_api_key = env_non_empty("TMDB_API_KEY").or(file_cfg.tmdb_api_key);
 
         let hedge_delay_ms = parse_env_u64("HEDGE_DELAY_MS")?
@@ -743,6 +761,9 @@ impl AppConfig {
             catflix_cap_pass,
             enable_miruro,
             miruro_base,
+            enable_torbox,
+            torbox_api_key,
+            torrentio_base,
             tmdb_api_key,
             hedge_delay_ms,
             stream_cache_ttl_secs,
@@ -827,6 +848,9 @@ impl AppConfig {
             catflix_cap_pass: None,
             enable_miruro: false,
             miruro_base: "https://miruro.cx".to_string(),
+            enable_torbox: false,
+            torbox_api_key: None,
+            torrentio_base: "https://torrentio.strem.fun".to_string(),
             tmdb_api_key: None,
             hedge_delay_ms: 250,
             stream_cache_ttl_secs: 3600,

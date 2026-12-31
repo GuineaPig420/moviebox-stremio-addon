@@ -14,6 +14,7 @@ pub mod ollyembed;
 pub mod ranking;
 pub mod smashystream;
 pub mod superembed;
+pub mod torbox;
 pub mod videasy;
 pub mod vidora;
 pub mod vidrock;
@@ -48,6 +49,7 @@ use crate::providers::ranking::{
 use crate::user_config::{AudioPref, UserConfig};
 use crate::providers::smashystream::SmashyStreamClient;
 use crate::providers::superembed::SuperEmbedClient;
+use crate::providers::torbox::TorBoxClient;
 use crate::providers::videasy::VideasyClient;
 use crate::providers::vidora::VidoraClient;
 use crate::providers::vidrock::{VidRockClient, DEFAULT_VIDROCK_BASE};
@@ -98,6 +100,7 @@ pub struct ProviderHub {
     pub animeyubi: Arc<AnimeYubiClient>,
     pub catflix: Arc<CatflixClient>,
     pub miruro: Arc<MiruroClient>,
+    pub torbox: Arc<TorBoxClient>,
     prewarm_inflight: DashSet<String>,
     swr_inflight: DashSet<String>,
     bundle_locks: DashMap<String, Arc<Mutex<()>>>,
@@ -252,6 +255,11 @@ impl ProviderHub {
             cache.clone(),
             allow_insecure,
         ));
+        let torbox = Arc::new(TorBoxClient::new(
+            api_client.clone(),
+            config.torbox_api_key.clone().unwrap_or_default(),
+            config.torrentio_base.clone(),
+        ));
 
         let has_remote_cfg = config.remote_config_url.is_some();
         Self {
@@ -278,6 +286,7 @@ impl ProviderHub {
             animeyubi,
             catflix,
             miruro,
+            torbox,
             prewarm_inflight: DashSet::new(),
             swr_inflight: DashSet::new(),
             bundle_locks: DashMap::new(),
@@ -815,6 +824,23 @@ impl ProviderHub {
                 };
                 let (streams, err) = unpack_streams("4KHDHub", &meta.imdb_id, res);
                 TaskResult { name: "4kh", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
+            });
+        }
+
+        // TorBox (Torrentio hash discovery + TorBox debrid resolution)
+        if self.config.enable_torbox
+            && self.torbox.is_configured()
+            && !self.metrics.is_provider_cooling("torbox")
+        {
+            let tb = Arc::clone(&self.torbox);
+            let meta = meta.clone();
+            let season = content.season;
+            let episode = content.episode;
+            set.spawn(async move {
+                let t0 = Instant::now();
+                let res = tb.fetch_streams(&meta, season, episode).await;
+                let (streams, err) = unpack_streams("TorBox", &meta.imdb_id, res);
+                TaskResult { name: "torbox", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
             });
         }
 
