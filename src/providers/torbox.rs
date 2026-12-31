@@ -11,7 +11,7 @@ const TORRENTIO_TIMEOUT: Duration = Duration::from_secs(5);
 const TORBOX_TIMEOUT: Duration = Duration::from_secs(5);
 const TORBOX_API_BASE: &str = "https://api.torbox.app/v1/api";
 const DEFAULT_TORRENTIO_BASE: &str = "https://torrentio.strem.fun";
-const MAX_CACHED_TO_RESOLVE: usize = 8;
+const MAX_CACHED_TO_RESOLVE: usize = 2;
 
 // --- Torrentio response types ---
 
@@ -199,9 +199,10 @@ impl TorBoxClient {
         episode: Option<u32>,
     ) -> Result<Vec<TorrentioStream>> {
         let is_tv = meta.media_type == "series" || season.is_some() || episode.is_some();
-        // Torrentio requires a config segment in the path to return results.
-        // "sort=qualitysize" sorts by quality then size (best first).
-        let cfg = "sort=qualitysize";
+        // Torrentio config: 1080p only, English, sorted by quality then size.
+        // qualityfilter=brremux,hdrall,dolbyvision,4k = exclude those (keep 1080p/720p)
+        // language=english
+        let cfg = "sort=qualitysize|qualityfilter=brremux,hdrall,dolbyvision,4k|language=english";
         let url = if is_tv {
             format!(
                 "{}/{cfg}/stream/series/{}:{}:{}.json",
@@ -240,7 +241,12 @@ impl TorBoxClient {
         Ok(parsed
             .streams
             .into_iter()
-            .filter(|s| s.info_hash.is_some())
+            .filter(|s| {
+                s.info_hash.is_some() && {
+                    let t = s.title.to_lowercase();
+                    t.contains("1080p")
+                }
+            })
             .collect())
     }
 
