@@ -24,10 +24,3 @@ dramachi_url = "https://api.nodeobjects.com"
 cinemeta_base_url = "https://v3-cinemeta.strem.io"
 hedge_delay_ms = 450
 stream_cache_ttl_secs = 1800
-
-# StremThru Torz — debrid-resolved torrents via TorBox, RealDebrid, etc.
-# Set stremthru_url to your configured StremThru addon base URL.
-# Example: "https://stremthru.example.com/your-config-here/stremio/torz"
-# enable_stremthru = true
-# stremthru_url = ""
-# stremthru_auth = "user:password"  # optional Basic auth credentials

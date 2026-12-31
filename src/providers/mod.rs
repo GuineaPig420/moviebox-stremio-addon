@@ -13,7 +13,6 @@ pub mod moviebox;
 pub mod ollyembed;
 pub mod ranking;
 pub mod smashystream;
-pub mod stremthru;
 pub mod superembed;
 pub mod videasy;
 pub mod vidora;
@@ -48,7 +47,6 @@ use crate::providers::ranking::{
 };
 use crate::user_config::{AudioPref, UserConfig};
 use crate::providers::smashystream::SmashyStreamClient;
-use crate::providers::stremthru::StremThruClient;
 use crate::providers::superembed::SuperEmbedClient;
 use crate::providers::videasy::VideasyClient;
 use crate::providers::vidora::VidoraClient;
@@ -100,7 +98,6 @@ pub struct ProviderHub {
     pub animeyubi: Arc<AnimeYubiClient>,
     pub catflix: Arc<CatflixClient>,
     pub miruro: Arc<MiruroClient>,
-    pub stremthru: Arc<StremThruClient>,
     prewarm_inflight: DashSet<String>,
     swr_inflight: DashSet<String>,
     bundle_locks: DashMap<String, Arc<Mutex<()>>>,
@@ -255,11 +252,6 @@ impl ProviderHub {
             cache.clone(),
             allow_insecure,
         ));
-        let stremthru = Arc::new(StremThruClient::new(
-            api_client.clone(),
-            config.stremthru_url.clone(),
-            config.stremthru_auth.clone(),
-        ));
 
         let has_remote_cfg = config.remote_config_url.is_some();
         Self {
@@ -286,7 +278,6 @@ impl ProviderHub {
             animeyubi,
             catflix,
             miruro,
-            stremthru,
             prewarm_inflight: DashSet::new(),
             swr_inflight: DashSet::new(),
             bundle_locks: DashMap::new(),
@@ -827,23 +818,6 @@ impl ProviderHub {
             });
         }
 
-        // StremThru Torz (debrid-resolved torrents via TorBox / RealDebrid / etc.)
-        if self.config.enable_stremthru
-            && self.stremthru.is_configured()
-            && !self.metrics.is_provider_cooling("stremthru")
-        {
-            let st = Arc::clone(&self.stremthru);
-            let meta = meta.clone();
-            let season = content.season;
-            let episode = content.episode;
-            set.spawn(async move {
-                let t0 = Instant::now();
-                let res = st.fetch_streams(&meta, season, episode).await;
-                let (streams, err) = unpack_streams("StremThru", &meta.imdb_id, res);
-                TaskResult { name: "stremthru", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
-            });
-        }
-
         let mut streams = Vec::new();
         let mut subs = Vec::new();
         let mut seen_urls = HashSet::new();
@@ -1115,7 +1089,6 @@ fn is_catalog_miss(err: &anyhow::Error) -> bool {
         || lower.contains("vconfig not found")
         || lower.contains("iframe not found")
         || lower.contains("missing catalog")
-        || lower.contains("stremthru auth failed")
 }
 
 /// Zero-Egress Direct Link Safety Filter:

@@ -117,9 +117,6 @@ struct FileConfig {
     catflix_cap_pass: Option<String>,
     enable_miruro: Option<bool>,
     miruro_base: Option<String>,
-    enable_stremthru: Option<bool>,
-    stremthru_url: Option<String>,
-    stremthru_auth: Option<String>,
     tmdb_api_key: Option<String>,
     hedge_delay_ms: Option<u64>,
     stream_cache_ttl_secs: Option<u64>,
@@ -202,9 +199,6 @@ pub struct AppConfig {
     pub catflix_cap_pass: Option<String>,
     pub enable_miruro: bool,
     pub miruro_base: String,
-    pub enable_stremthru: bool,
-    pub stremthru_url: String,
-    pub stremthru_auth: Option<String>,
     pub tmdb_api_key: Option<String>,
     pub hedge_delay_ms: u64,
     pub stream_cache_ttl_secs: u64,
@@ -658,18 +652,6 @@ impl AppConfig {
             .trim_end_matches('/')
             .to_string();
 
-        let stremthru_url = env_non_empty("STREMTHRU_URL")
-            .or(file_cfg.stremthru_url)
-            .unwrap_or_default()
-            .trim_end_matches('/')
-            .to_string();
-
-        let enable_stremthru = parse_env_bool("ENABLE_STREMTHRU")?
-            .or(file_cfg.enable_stremthru)
-            .unwrap_or(!stremthru_url.is_empty());
-
-        let stremthru_auth = env_non_empty("STREMTHRU_AUTH").or(file_cfg.stremthru_auth);
-
         let tmdb_api_key = env_non_empty("TMDB_API_KEY").or(file_cfg.tmdb_api_key);
 
         let hedge_delay_ms = parse_env_u64("HEDGE_DELAY_MS")?
@@ -761,9 +743,6 @@ impl AppConfig {
             catflix_cap_pass,
             enable_miruro,
             miruro_base,
-            enable_stremthru,
-            stremthru_url,
-            stremthru_auth,
             tmdb_api_key,
             hedge_delay_ms,
             stream_cache_ttl_secs,
@@ -848,9 +827,6 @@ impl AppConfig {
             catflix_cap_pass: None,
             enable_miruro: false,
             miruro_base: "https://miruro.cx".to_string(),
-            enable_stremthru: false,
-            stremthru_url: String::new(),
-            stremthru_auth: None,
             tmdb_api_key: None,
             hedge_delay_ms: 250,
             stream_cache_ttl_secs: 3600,
