@@ -199,9 +199,12 @@ impl TorBoxClient {
         episode: Option<u32>,
     ) -> Result<Vec<TorrentioStream>> {
         let is_tv = meta.media_type == "series" || season.is_some() || episode.is_some();
+        // Torrentio requires a config segment in the path to return results.
+        // "sort=qualitysize" sorts by quality then size (best first).
+        let cfg = "sort=qualitysize";
         let url = if is_tv {
             format!(
-                "{}/stream/series/{}:{}:{}.json",
+                "{}/{cfg}/stream/series/{}:{}:{}.json",
                 self.torrentio_base,
                 meta.imdb_id,
                 season.unwrap_or(1),
@@ -209,7 +212,7 @@ impl TorBoxClient {
             )
         } else {
             format!(
-                "{}/stream/movie/{}.json",
+                "{}/{cfg}/stream/movie/{}.json",
                 self.torrentio_base, meta.imdb_id
             )
         };

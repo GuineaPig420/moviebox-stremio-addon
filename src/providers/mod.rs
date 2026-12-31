@@ -828,6 +828,12 @@ impl ProviderHub {
         }
 
         // TorBox (Torrentio hash discovery + TorBox debrid resolution)
+        tracing::info!(
+            "TorBox check: enable_torbox={}, is_configured={}, cooling={}",
+            self.config.enable_torbox,
+            self.torbox.is_configured(),
+            self.metrics.is_provider_cooling("torbox"),
+        );
         if self.config.enable_torbox
             && self.torbox.is_configured()
             && !self.metrics.is_provider_cooling("torbox")
