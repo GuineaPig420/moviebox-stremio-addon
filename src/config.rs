@@ -117,9 +117,10 @@ struct FileConfig {
     catflix_cap_pass: Option<String>,
     enable_miruro: Option<bool>,
     miruro_base: Option<String>,
-    enable_torbox: Option<bool>,
-    torbox_api_key: Option<String>,
+    enable_torrentio: Option<bool>,
     torrentio_base: Option<String>,
+    torrentio_max_results: Option<usize>,
+    torrentio_quality_filter: Option<String>,
     tmdb_api_key: Option<String>,
     hedge_delay_ms: Option<u64>,
     stream_cache_ttl_secs: Option<u64>,
@@ -202,9 +203,10 @@ pub struct AppConfig {
     pub catflix_cap_pass: Option<String>,
     pub enable_miruro: bool,
     pub miruro_base: String,
-    pub enable_torbox: bool,
-    pub torbox_api_key: Option<String>,
+    pub enable_torrentio: bool,
     pub torrentio_base: String,
+    pub torrentio_max_results: usize,
+    pub torrentio_quality_filter: String,
     pub tmdb_api_key: Option<String>,
     pub hedge_delay_ms: u64,
     pub stream_cache_ttl_secs: u64,
@@ -658,17 +660,25 @@ impl AppConfig {
             .trim_end_matches('/')
             .to_string();
 
-        let torbox_api_key = env_non_empty("TORBOX_API_KEY").or(file_cfg.torbox_api_key);
-
-        let enable_torbox = parse_env_bool("ENABLE_TORBOX")?
-            .or(file_cfg.enable_torbox)
-            .unwrap_or(torbox_api_key.is_some());
+        let enable_torrentio = parse_env_bool("ENABLE_TORRENTIO")?
+            .or(file_cfg.enable_torrentio)
+            .unwrap_or(false);
 
         let torrentio_base = env_non_empty("TORRENTIO_BASE")
             .or(file_cfg.torrentio_base)
             .unwrap_or_else(|| "https://torrentio.strem.fun".to_string())
             .trim_end_matches('/')
             .to_string();
+
+        let torrentio_max_results = env::var("TORRENTIO_MAX_RESULTS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .or(file_cfg.torrentio_max_results)
+            .unwrap_or(5);
+
+        let torrentio_quality_filter = env_non_empty("TORRENTIO_QUALITY_FILTER")
+            .or(file_cfg.torrentio_quality_filter)
+            .unwrap_or_default();
 
         let tmdb_api_key = env_non_empty("TMDB_API_KEY").or(file_cfg.tmdb_api_key);
 
@@ -761,9 +771,10 @@ impl AppConfig {
             catflix_cap_pass,
             enable_miruro,
             miruro_base,
-            enable_torbox,
-            torbox_api_key,
+            enable_torrentio,
             torrentio_base,
+            torrentio_max_results,
+            torrentio_quality_filter,
             tmdb_api_key,
             hedge_delay_ms,
             stream_cache_ttl_secs,
@@ -848,9 +859,10 @@ impl AppConfig {
             catflix_cap_pass: None,
             enable_miruro: false,
             miruro_base: "https://miruro.cx".to_string(),
-            enable_torbox: false,
-            torbox_api_key: None,
+            enable_torrentio: false,
             torrentio_base: "https://torrentio.strem.fun".to_string(),
+            torrentio_max_results: 5,
+            torrentio_quality_filter: String::new(),
             tmdb_api_key: None,
             hedge_delay_ms: 250,
             stream_cache_ttl_secs: 3600,

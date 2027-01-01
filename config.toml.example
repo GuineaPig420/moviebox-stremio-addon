@@ -25,8 +25,8 @@ cinemeta_base_url = "https://v3-cinemeta.strem.io"
 hedge_delay_ms = 450
 stream_cache_ttl_secs = 1800
 
-# TorBox Debrid — resolves cached torrents via Torrentio + TorBox API.
-# Auto-enabled when torbox_api_key is set. No other infrastructure needed.
-# enable_torbox = true
-# torbox_api_key = "your-torbox-api-key-here"
-# torrentio_base = "https://torrentio.strem.fun"  # optional override
+# Torrentio — public Stremio torrent addon. Returns torrent/magnet streams.
+# enable_torrentio = true
+# torrentio_base = "https://torrentio.strem.fun"
+# torrentio_max_results = 5           # max streams to return (default 5)
+# torrentio_quality_filter = ""       # e.g. "qualityfilter=brremux,hdrall,dolbyvision,4k|language=english"

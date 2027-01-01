@@ -14,7 +14,7 @@ pub mod ollyembed;
 pub mod ranking;
 pub mod smashystream;
 pub mod superembed;
-pub mod torbox;
+pub mod torrentio;
 pub mod videasy;
 pub mod vidora;
 pub mod vidrock;
@@ -49,7 +49,7 @@ use crate::providers::ranking::{
 use crate::user_config::{AudioPref, UserConfig};
 use crate::providers::smashystream::SmashyStreamClient;
 use crate::providers::superembed::SuperEmbedClient;
-use crate::providers::torbox::TorBoxClient;
+use crate::providers::torrentio::TorrentioClient;
 use crate::providers::videasy::VideasyClient;
 use crate::providers::vidora::VidoraClient;
 use crate::providers::vidrock::{VidRockClient, DEFAULT_VIDROCK_BASE};
@@ -100,7 +100,7 @@ pub struct ProviderHub {
     pub animeyubi: Arc<AnimeYubiClient>,
     pub catflix: Arc<CatflixClient>,
     pub miruro: Arc<MiruroClient>,
-    pub torbox: Arc<TorBoxClient>,
+    pub torrentio: Arc<TorrentioClient>,
     prewarm_inflight: DashSet<String>,
     swr_inflight: DashSet<String>,
     bundle_locks: DashMap<String, Arc<Mutex<()>>>,
@@ -255,18 +255,12 @@ impl ProviderHub {
             cache.clone(),
             allow_insecure,
         ));
-        let torbox = Arc::new(TorBoxClient::new(
+        let torrentio = Arc::new(TorrentioClient::new(
             api_client.clone(),
-            config.torbox_api_key.clone().unwrap_or_default(),
             config.torrentio_base.clone(),
+            config.torrentio_max_results,
+            config.torrentio_quality_filter.clone(),
         ));
-
-        tracing::warn!(
-            "TORBOX STARTUP: enable_torbox={}, api_key_present={}, torrentio_base={}",
-            config.enable_torbox,
-            config.torbox_api_key.is_some(),
-            config.torrentio_base,
-        );
 
         let has_remote_cfg = config.remote_config_url.is_some();
         Self {
@@ -293,7 +287,7 @@ impl ProviderHub {
             animeyubi,
             catflix,
             miruro,
-            torbox,
+            torrentio,
             prewarm_inflight: DashSet::new(),
             swr_inflight: DashSet::new(),
             bundle_locks: DashMap::new(),
@@ -834,30 +828,19 @@ impl ProviderHub {
             });
         }
 
-        // TorBox (Torrentio hash discovery + TorBox debrid resolution)
-        tracing::info!(
-            "TorBox check: enable_torbox={}, is_configured={}, cooling={}",
-            self.config.enable_torbox,
-            self.torbox.is_configured(),
-            self.metrics.is_provider_cooling("torbox"),
-        );
-        if self.config.enable_torbox
-            && self.torbox.is_configured()
-            && !self.metrics.is_provider_cooling("torbox")
+        // Torrentio (public Stremio torrent addon)
+        if self.config.enable_torrentio
+            && !self.metrics.is_provider_cooling("torrentio")
         {
-            let tb = Arc::clone(&self.torbox);
+            let tc = Arc::clone(&self.torrentio);
             let meta = meta.clone();
             let season = content.season;
             let episode = content.episode;
             set.spawn(async move {
                 let t0 = Instant::now();
-                let res = tb.fetch_streams(&meta, season, episode).await;
-                if let Err(ref e) = res {
-                    tracing::warn!("TorBox ERROR for {}: {e}", meta.imdb_id);
-                }
-                let (streams, err) = unpack_streams("TorBox", &meta.imdb_id, res);
-                tracing::warn!("TorBox resolved {} streams for {}", streams.len(), meta.imdb_id);
-                TaskResult { name: "torbox", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
+                let res = tc.fetch_streams(&meta, season, episode).await;
+                let (streams, err) = unpack_streams("Torrentio", &meta.imdb_id, res);
+                TaskResult { name: "torrentio", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
             });
         }
 
