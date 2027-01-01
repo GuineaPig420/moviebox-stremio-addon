@@ -261,6 +261,13 @@ impl ProviderHub {
             config.torrentio_base.clone(),
         ));
 
+        tracing::warn!(
+            "TORBOX STARTUP: enable_torbox={}, api_key_present={}, torrentio_base={}",
+            config.enable_torbox,
+            config.torbox_api_key.is_some(),
+            config.torrentio_base,
+        );
+
         let has_remote_cfg = config.remote_config_url.is_some();
         Self {
             config,
