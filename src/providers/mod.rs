@@ -429,14 +429,17 @@ impl ProviderHub {
                 let anime_score = |s: &ResolvedStream| -> i32 {
                     let lang = s.audio_language.to_ascii_lowercase();
                     let mut score = 0i32;
-                    // Japanese audio preferred
+                    // Japanese audio preferred, also allow Chinese/Korean (donghua, aeni)
                     if lang.contains("japanese") || lang.contains("jpn") || lang.contains(" ja")
                         || lang.is_empty() || lang.contains("unknown") {
-                        score += 500;
+                        score += 800;
+                    } else if lang.contains("chinese") || lang.contains("chi")
+                        || lang.contains("korean") || lang.contains("kor") {
+                        score += 600;
                     }
-                    // English sub indicators preferred
+                    // English sub indicators — strong preference
                     if has_english_sub_indicators(s) {
-                        score += 300;
+                        score += 1000;
                     }
                     score
                 };

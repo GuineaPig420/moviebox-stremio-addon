@@ -609,12 +609,15 @@ pub fn rank_streams_with_cap(
 /// For debrid torrent streams, subtitle info is embedded in the filename/title.
 pub fn has_english_sub_indicators(stream: &ResolvedStream) -> bool {
     let fname = stream.filename.as_deref().unwrap_or("").to_ascii_lowercase();
-    let prov = stream.provider.to_ascii_lowercase();
+    let prov_lower = stream.provider.to_ascii_lowercase();
     let lang = stream.audio_language.to_ascii_lowercase();
-    let combined = format!("{fname} {prov} {lang}");
+    let format_lower = stream.format.to_ascii_lowercase();
+    let combined = format!("{fname} {prov_lower} {lang}");
 
     // "Multi Subs" or "MSubs" — multi-sub releases virtually always include English
-    if combined.contains("multi sub") || combined.contains("msub") || combined.contains("multi.sub") {
+    if combined.contains("multi sub") || combined.contains("msub") || combined.contains("multi.sub")
+        || combined.contains("multisub")
+    {
         return true;
     }
 
@@ -622,28 +625,61 @@ pub fn has_english_sub_indicators(stream: &ResolvedStream) -> bool {
     if combined.contains("eng sub") || combined.contains("english sub")
         || combined.contains("eng.sub") || combined.contains("english.sub")
         || combined.contains("[eng]") || combined.contains("(eng)")
+        || combined.contains("engsub") || combined.contains("english subtitle")
     {
         return true;
     }
 
-    // For a non-English audio stream (e.g. Japanese), the presence of "english" or "eng"
-    // in the torrent name likely refers to English subtitles
     let is_non_english_audio = lang.contains("japanese") || lang.contains("jpn")
+        || lang.contains("chinese") || lang.contains("chi") || lang.contains("korean") || lang.contains("kor")
         || lang.is_empty() || lang.contains("unknown") || lang.contains("multi");
+
+    // For a non-English audio stream, "english" or "eng" in the filename likely refers to subs
     if is_non_english_audio && (fname.contains("english") || contains_token_ascii_ci(&fname, "eng")) {
         return true;
     }
 
-    // Known sub groups/sources that reliably include English subs
-    if fname.contains("crunchyroll") || fname.contains("cr-") || fname.contains("funimation")
-        || fname.contains("subsplease") || fname.contains("erai-raws") || fname.contains("judas")
-        || fname.contains("ember") || fname.contains("yameii") || fname.contains("anime time")
-    {
+    // Known fansub groups/sources that reliably include English subs
+    const FANSUB_GROUPS: &[&str] = &[
+        "subsplease", "erai-raws", "erai.raws", "judas", "ember", "yameii",
+        "anime time", "animetime", "horrible", "horriblesubs",
+        "commie", "yuisubs", "gjm", "chihiro", "doki", "coalgirls",
+        "kametsu", "sallysubs", "setsugen", "tsundere", "vivid",
+        "crunchyroll", "funimation", "hidive", "sentai",
+        "muse asia", "muse communication", "medialink",
+        "asw", "a-s", "tenrai-sensei", "ssa", "damedesuyo",
+        "beatrice", "kawaiika", "nep", "smoke",
+        "cr-", "[cr]",
+    ];
+    if FANSUB_GROUPS.iter().any(|g| fname.contains(g)) {
         return true;
     }
 
-    // "subs" or "subtitles" anywhere in filename for non-English audio streams
+    // Fansub naming convention: filename starts with "[GroupName]" — almost always has English subs
+    if fname.starts_with('[') && fname.contains(']') {
+        let bracket_end = fname.find(']').unwrap();
+        let group = &fname[1..bracket_end];
+        // Group names are typically 2-20 chars, not version numbers like [v2]
+        if group.len() >= 2 && !group.chars().all(|c| c.is_ascii_digit() || c == 'v') {
+            return true;
+        }
+    }
+
+    // "subs", "subtitled", "subtitle" anywhere in filename for non-English audio streams
     if is_non_english_audio && (fname.contains("sub") || fname.contains("subtitle")) {
+        return true;
+    }
+
+    // Dual audio releases almost always include English subs
+    if stream.is_dual_audio || combined.contains("dual audio") || combined.contains("dual.audio") {
+        return true;
+    }
+
+    // Debrid MKV anime releases from Torrentio/StremThru almost always have embedded English subs
+    if is_non_english_audio
+        && (prov_lower == "torrentio" || prov_lower == "stremthru")
+        && (format_lower == "mkv" || fname.ends_with(".mkv"))
+    {
         return true;
     }
 
