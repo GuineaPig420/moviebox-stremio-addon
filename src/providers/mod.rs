@@ -287,6 +287,12 @@ impl ProviderHub {
             config.stremthru_base,
         );
 
+        tracing::warn!(
+            "DAHMERMOVIES STARTUP: enable={}, ultra_fast_mode={}",
+            config.enable_dahmermovies,
+            config.ultra_fast_mode,
+        );
+
         let has_remote_cfg = config.remote_config_url.is_some();
         Self {
             config,
