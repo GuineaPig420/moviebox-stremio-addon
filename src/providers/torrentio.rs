@@ -25,7 +25,6 @@ struct TorrentioStream {
     #[allow(dead_code)]
     info_hash: Option<String>,
     #[serde(default, rename = "fileIdx")]
-    #[allow(dead_code)]
     file_idx: Option<i64>,
     #[serde(default)]
     url: Option<String>,
@@ -236,6 +235,9 @@ fn build_resolved_stream(torrent: &TorrentioStream) -> Option<ResolvedStream> {
         rel.audio_language
     };
 
+    // Season pack: fileIdx present means this is a file within a multi-file torrent
+    let is_season_pack = torrent.file_idx.is_some();
+
     Some(ResolvedStream {
         provider: "Torrentio".to_string(),
         url: stream_url,
@@ -257,5 +259,6 @@ fn build_resolved_stream(torrent: &TorrentioStream) -> Option<ResolvedStream> {
         is_hls,
         cdn_rank: 90,
         known_size: rel.size_bytes,
+        is_season_pack,
     })
 }

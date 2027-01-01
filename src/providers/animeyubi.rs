@@ -309,6 +309,7 @@ pub fn parse_animeyubi_videos(
             is_hls: true,
             cdn_rank,
             known_size: None,
+        is_season_pack: false,
         });
 
         for s in &v.subtitles {

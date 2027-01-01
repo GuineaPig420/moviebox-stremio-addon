@@ -351,6 +351,7 @@ impl ConsumetClient {
                 is_hls,
                 cdn_rank: if is_dub { 99 } else { 94 },
                 known_size: None,
+        is_season_pack: false,
             });
         }
 

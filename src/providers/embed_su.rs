@@ -174,6 +174,7 @@ impl EmbedSuClient {
             is_hls,
             cdn_rank: 92,
             known_size: None,
+        is_season_pack: false,
         };
 
         let subs = payload
@@ -288,6 +289,7 @@ impl EmbedSuClient {
             is_hls: true,
             cdn_rank: 88,
             known_size: None,
+        is_season_pack: false,
         };
 
         let mut subs = Vec::new();

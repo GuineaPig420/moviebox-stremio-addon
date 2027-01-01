@@ -252,6 +252,7 @@ impl VideasyClient {
             is_hls,
             cdn_rank: 93,
             known_size: None,
+        is_season_pack: false,
         })
     }
 

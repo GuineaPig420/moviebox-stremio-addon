@@ -199,6 +199,7 @@ impl VidRockClient {
                 is_hls: true,
                 cdn_rank,
                 known_size: None,
+        is_season_pack: false,
             }
         };
 

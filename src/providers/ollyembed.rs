@@ -296,6 +296,7 @@ impl OllyEmbedClient {
                 is_hls,
                 cdn_rank: 96,
                 known_size: None,
+        is_season_pack: false,
             });
         }
         out

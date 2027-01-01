@@ -227,6 +227,7 @@ pub fn parse_dahmer_streams(
             is_hls,
             cdn_rank: if pure_hindi { 70 } else { 92 },
             known_size: rel.size_bytes,
+        is_season_pack: false,
         });
     }
 

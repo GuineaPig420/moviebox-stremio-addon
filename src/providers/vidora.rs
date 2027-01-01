@@ -200,6 +200,7 @@ impl VidoraClient {
                 is_hls,
                 cdn_rank: 94,
                 known_size: None,
+        is_season_pack: false,
             };
             if is_mp4 {
                 mp4s.push(item);

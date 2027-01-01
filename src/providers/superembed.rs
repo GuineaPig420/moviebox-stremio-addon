@@ -140,6 +140,7 @@ impl SuperEmbedClient {
                 is_hls,
                 cdn_rank: 90,
                 known_size: None,
+        is_season_pack: false,
             });
         }
         out

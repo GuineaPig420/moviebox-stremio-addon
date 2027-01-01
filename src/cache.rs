@@ -88,6 +88,8 @@ pub struct ResolvedStream {
     pub cdn_rank: i32,
     #[serde(default)]
     pub known_size: Option<u64>,
+    #[serde(default)]
+    pub is_season_pack: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -392,6 +392,7 @@ impl FourKhdHubClient {
                 is_hls: false,
                 cdn_rank: rank_cdn_host(&final_url),
                 known_size: verified_size,
+        is_season_pack: false,
             });
         }
         if out.is_empty() {

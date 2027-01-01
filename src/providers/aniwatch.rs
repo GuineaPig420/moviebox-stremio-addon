@@ -433,6 +433,7 @@ impl AniwatchClient {
                 // Top priority anime source (+1000 tier in ranking.rs).
                 cdn_rank: if is_dub { 120 } else { 112 },
                 known_size: None,
+        is_season_pack: false,
             });
         }
 

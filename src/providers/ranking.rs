@@ -930,6 +930,7 @@ fn format_stremio_stream_inner(
     };
 
     let cache_icon = if cache_hit { " \u{2713} Cached" } else { "" };
+    let pack_badge = if stream.is_season_pack { " \u{1F4E6} Pack" } else { "" };
     let size_part = stream
         .file_size
         .map(format_size_human)
@@ -952,7 +953,7 @@ fn format_stremio_stream_inner(
     // Line 4: language
     // Line 5: size + source
     let name = format!(
-        "\u{1F48E} {res_badge}{cache_icon}\n\u{25B7} {release_type}"
+        "\u{1F48E} {res_badge}{cache_icon}{pack_badge}\n\u{25B7} {release_type}"
     );
 
     let size_line = if size_part.is_empty() {

@@ -229,6 +229,7 @@ impl KariUpstreamClient {
                         is_hls,
                         cdn_rank: if is_en { 98 } else { 90 },
                         known_size: None,
+        is_season_pack: false,
                     });
                 }
             }

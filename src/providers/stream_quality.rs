@@ -80,7 +80,10 @@ pub fn stream_rank_score(s: &ResolvedStream) -> u64 {
         .min(10_000_000_000)
         / 10_000_000;
 
-    res_score + quality + size_score
+    // Season pack bonus: if cached, all episodes are instant
+    let pack_bonus: u64 = if s.is_season_pack { 500 } else { 0 };
+
+    res_score + quality + size_score + pack_bonus
 }
 
 /// Deduplicate streams by normalized filename.

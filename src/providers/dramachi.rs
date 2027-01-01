@@ -281,6 +281,7 @@ impl DramachiClient {
                 is_hls: false,
                 cdn_rank: 88,
                 known_size: None,
+        is_season_pack: false,
             });
         }
 

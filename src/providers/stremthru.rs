@@ -197,6 +197,11 @@ fn build_resolved_stream(entry: &StremioStream, stream_url: &str) -> Option<Reso
         rel.audio_language
     };
 
+    // Detect season pack from name/title patterns
+    let is_season_pack = lower_combined.contains("complete")
+        || lower_combined.contains("season pack")
+        || (lower_combined.contains("s0") && !lower_combined.contains("e0"));
+
     Some(ResolvedStream {
         provider: "StremThru".to_string(),
         url: stream_url.to_string(),
@@ -218,5 +223,6 @@ fn build_resolved_stream(entry: &StremioStream, stream_url: &str) -> Option<Reso
         is_hls,
         cdn_rank: 95,
         known_size: rel.size_bytes,
+        is_season_pack,
     })
 }

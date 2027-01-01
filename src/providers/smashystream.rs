@@ -186,6 +186,7 @@ impl SmashyStreamClient {
                 is_hls,
                 cdn_rank: 89,
                 known_size: None,
+        is_season_pack: false,
             });
         }
         out

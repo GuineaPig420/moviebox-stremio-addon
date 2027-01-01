@@ -932,6 +932,7 @@ impl MovieBoxClient {
                     is_hls: false,
                     cdn_rank: 95,
                     known_size: None,
+        is_season_pack: false,
                 });
             }
 
@@ -959,6 +960,7 @@ impl MovieBoxClient {
                             is_hls: false,
                             cdn_rank: 82,
                             known_size: None,
+        is_season_pack: false,
                         });
                     }
                 }
