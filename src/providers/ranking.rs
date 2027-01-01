@@ -524,8 +524,17 @@ pub fn quality_score_bonus(stream: &ResolvedStream) -> i64 {
         bonus += 300;
     }
 
-    if any_ci(&["web-dl", "webdl", "bluray", "bdrip", "brrip"]) {
+    // Source quality tiers (mutually exclusive)
+    if any_ci(&["bluray", "blu-ray"]) {
+        bonus += 250;
+    } else if any_ci(&["bdrip", "brrip"]) {
+        bonus += 220;
+    } else if any_ci(&["hdrip"]) {
         bonus += 200;
+    } else if any_ci(&["web-dl", "webdl"]) {
+        bonus += 180;
+    } else if any_ci(&["webrip", "web-rip"]) {
+        bonus += 160;
     }
 
     if any_ci(&["hevc", "x265", "10bit"]) {

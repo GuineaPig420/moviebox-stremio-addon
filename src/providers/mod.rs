@@ -398,8 +398,30 @@ impl ProviderHub {
                     }
                 }
             }
-            Some(StreamProfile::English) | None => {
-                // English profile or no profile: apply existing English-only guard
+            Some(StreamProfile::English) => {
+                // English profile: prefer English audio, but allow original language
+                // if no English streams exist (e.g. Korean shows).
+                // Non-English audio streams must have English subtitle indicators.
+                let english_streams: Vec<_> = filtered_streams
+                    .iter()
+                    .filter(|s| {
+                        let tier = crate::providers::ranking::classify_audio_tier(s);
+                        matches!(tier, crate::providers::ranking::AudioTier::English)
+                    })
+                    .cloned()
+                    .collect();
+                if !english_streams.is_empty() {
+                    english_streams
+                } else {
+                    // No English audio — allow all but require English subs
+                    filtered_streams
+                        .into_iter()
+                        .filter(|s| has_english_sub_indicators(s))
+                        .collect()
+                }
+            }
+            None => {
+                // No profile: apply existing English-only guard
                 let apply_en_guard = self.config.english_audio_only
                     && !self.config.hindi_only
                     && match user_cfg {
