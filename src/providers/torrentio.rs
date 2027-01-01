@@ -185,12 +185,16 @@ fn build_resolved_stream(torrent: &TorrentioStream) -> Option<ResolvedStream> {
     let rel = parse_release_metadata(&combined, &stream_url, size_bytes);
 
     let lower_url = stream_url.to_ascii_lowercase();
+    let lower_combined = combined.to_ascii_lowercase();
     let is_hls = lower_url.contains(".m3u8");
-    let is_mkv = lower_url.contains(".mkv") || combined.to_ascii_lowercase().contains(".mkv");
+    let is_mkv = lower_url.contains(".mkv") || lower_combined.contains(".mkv");
     let fmt = if is_hls {
         "HLS".to_string()
     } else if is_mkv {
         "MKV".to_string()
+    } else if lower_url.starts_with("https://") && !lower_url.starts_with("magnet:") {
+        // Debrid direct download URLs — default to MP4 for direct link mode compatibility
+        "MP4".to_string()
     } else {
         rel.container
     };
@@ -208,7 +212,6 @@ fn build_resolved_stream(torrent: &TorrentioStream) -> Option<ResolvedStream> {
         Some(display_name)
     };
 
-    let lower_combined = combined.to_ascii_lowercase();
     let pure_hindi = rel.is_hindi && !rel.is_dual_audio && !lower_combined.contains("eng");
 
     let audio_language = if rel.is_hindi
