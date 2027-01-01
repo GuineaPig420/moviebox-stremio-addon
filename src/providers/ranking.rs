@@ -918,18 +918,34 @@ fn format_stremio_stream_inner(
         _ => "HD",
     };
 
-    let audio_badge = match classify_audio_tier(stream) {
-        AudioTier::English if stream.is_dual_audio => "English • Dual-Audio",
-        AudioTier::English => "English",
-        AudioTier::Original => {
-            if stream.audio_language.is_empty() {
-                "Original"
-            } else {
-                stream.audio_language.as_str()
+    // Detect when audio_language explicitly names a non-English language.
+    // In that case, "english"/"eng" in the filename likely refers to subtitles, not audio.
+    let explicit_non_english_audio = {
+        let al = stream.audio_language.to_ascii_lowercase();
+        let non_en_langs = ["korean", "kor", "japanese", "jpn", "spanish", "spa",
+            "french", "fre", "fra", "german", "ger", "deu", "portuguese", "por",
+            "italian", "ita", "russian", "rus", "chinese", "chi", "zho",
+            "thai", "tha", "turkish", "tur", "arabic", "ara", "polish", "pol"];
+        non_en_langs.iter().any(|&l| al.contains(l))
+    };
+
+    let audio_badge = if explicit_non_english_audio && !stream.is_dual_audio {
+        // audio_language has a real non-English language — show it, don't override to "English"
+        stream.audio_language.as_str()
+    } else {
+        match classify_audio_tier(stream) {
+            AudioTier::English if stream.is_dual_audio => "English • Dual-Audio",
+            AudioTier::English => "English",
+            AudioTier::Original => {
+                if stream.audio_language.is_empty() {
+                    "Original"
+                } else {
+                    stream.audio_language.as_str()
+                }
             }
+            AudioTier::Unknown => "Multi / Unknown",
+            AudioTier::BannedRegional => stream.audio_language.as_str(),
         }
-        AudioTier::Unknown => "Multi / Unknown",
-        AudioTier::BannedRegional => stream.audio_language.as_str(),
     };
 
     let short_prov = match stream.provider.as_str() {
