@@ -38,15 +38,23 @@ if (-not (Test-Path $ExePath)) {
     exit 1
 }
 
+# Create a VBS launcher that runs the exe with no visible window
+$VbsPath = Join-Path $ProjectDir "start-hidden.vbs"
+$VbsContent = @"
+Set WshShell = CreateObject("WScript.Shell")
+WshShell.Run """$ExePath""", 0, False
+"@
+Set-Content -Path $VbsPath -Value $VbsContent -Encoding ASCII
+
 # Remove existing task if present
 Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
 
-$Action = New-ScheduledTaskAction -Execute $ExePath -WorkingDirectory $ProjectDir
+$Action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument """$VbsPath""" -WorkingDirectory $ProjectDir
 $Trigger = New-ScheduledTaskTrigger -AtLogon
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Days 365)
 $Principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description "MovieBox Stremio Addon - runs on login"
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Principal $Principal -Description "MovieBox Stremio Addon - runs hidden on login"
 
 # Start it now
 Start-ScheduledTask -TaskName $TaskName
