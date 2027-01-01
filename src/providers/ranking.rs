@@ -860,7 +860,6 @@ fn format_stremio_stream_inner(
         AudioTier::BannedRegional => stream.audio_language.as_str(),
     };
 
-    let speed_icon = if cache_hit { "⚡" } else { "▶" };
     let short_prov = match stream.provider.as_str() {
         "MovieBox" => "MB",
         "Dramachi" => "DR",
@@ -881,44 +880,94 @@ fn format_stremio_stream_inner(
         "AnimeYubi" => "AY",
         "Catflix" => "CF",
         "Miruro" => "MR",
+        "Torrentio" => "TIO",
+        "StremThru" => "ST",
         other => other,
     };
 
-    let name = format!(
-        "{speed_icon} {short_prov} • {res_badge}\n{} • {audio_badge}",
-        stream.codec
-    );
+    // Detect release type and source from filename/codec metadata
+    let file_lower = stream
+        .filename
+        .as_deref()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let combined_lower = format!("{} {}", file_lower, stream.codec.to_ascii_lowercase());
 
+    let release_type = if combined_lower.contains("remux") {
+        "REMUX"
+    } else if combined_lower.contains("web-dl") || combined_lower.contains("webdl") {
+        "WEB-DL"
+    } else if combined_lower.contains("webrip") || combined_lower.contains("web-rip") {
+        "WEBRip"
+    } else if combined_lower.contains("bluray") || combined_lower.contains("blu-ray") {
+        "BluRay"
+    } else if combined_lower.contains("bdrip") || combined_lower.contains("brrip") {
+        "BDRip"
+    } else if combined_lower.contains("hdrip") {
+        "HDRip"
+    } else if combined_lower.contains("hdtv") {
+        "HDTV"
+    } else {
+        "WEB"
+    };
+
+    let source = if combined_lower.contains("amzn") || combined_lower.contains("amazon") {
+        Some("AMZN")
+    } else if combined_lower.contains("nf") || combined_lower.contains("netflix") {
+        Some("NF")
+    } else if combined_lower.contains("dsnp") || combined_lower.contains("disney") {
+        Some("DSNP")
+    } else if combined_lower.contains("atvp") || combined_lower.contains("apple") {
+        Some("ATVP")
+    } else if combined_lower.contains("hmax") || combined_lower.contains("hbo") {
+        Some("HMAX")
+    } else if combined_lower.contains("pcok") || combined_lower.contains("peacock") {
+        Some("PCOK")
+    } else if combined_lower.contains("pmtp") || combined_lower.contains("paramount") {
+        Some("PMTP")
+    } else {
+        None
+    };
+
+    let cache_icon = if cache_hit { " \u{2713} Cached" } else { "" };
     let size_part = stream
         .file_size
         .map(format_size_human)
-        .map(|s| format!(" • 📦 {s}"))
         .unwrap_or_default();
 
-    let vcodec_upper = stream.codec.to_ascii_uppercase();
-    let acodec_upper = stream.audio_codec.to_ascii_uppercase();
-    let is_web_ready = is_stream_web_ready(stream);
-    let webos_ok = if is_web_ready {
-        " • HW✓"
-    } else if !vcodec_upper.contains("AV1")
-        && !acodec_upper.contains("DTS")
-        && !acodec_upper.contains("TRUEHD")
-    {
-        " • Ext/HW"
+    let vcodec = if stream.codec.is_empty() {
+        "H264".to_string()
     } else {
-        ""
+        stream.codec.to_ascii_uppercase()
     };
 
-    let filename_line = stream
-        .filename
-        .as_deref()
-        .map(|f| format!("\n📄 {f}"))
-        .unwrap_or_default();
+    let source_line = match source {
+        Some(src) => format!(" \u{00BB} {src}"),
+        None => String::new(),
+    };
+
+    // Line 1: resolution + cache status
+    // Line 2: codec + release type
+    // Line 3: provider
+    // Line 4: language
+    // Line 5: size + source
+    let name = format!(
+        "\u{1F48E} {res_badge}{cache_icon}\n\u{25B7} {release_type}"
+    );
+
+    let size_line = if size_part.is_empty() {
+        String::new()
+    } else {
+        format!("\n\u{1F4E6} {size_part}")
+    };
 
     let description = format!(
-        "{} ({}) • {} + {}{size_part}{webos_ok}{filename_line}",
-        stream.provider, stream.format, stream.codec, stream.audio_codec
+        "\u{1F39E} {vcodec} \u{00B7} {}\n\u{1F7EA} [{short_prov}] {}\n\u{1F5E3} {audio_badge}{size_line}{source_line}",
+        stream.audio_codec,
+        stream.provider,
     );
+
+    let is_web_ready = is_stream_web_ready(stream);
 
     let binge_group = explicit_binge_group.unwrap_or_else(|| {
         format!(
