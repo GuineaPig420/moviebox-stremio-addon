@@ -262,6 +262,13 @@ impl ProviderHub {
             config.torrentio_quality_filter.clone(),
         ));
 
+        tracing::warn!(
+            "TORRENTIO STARTUP: enable={}, base={}, max_results={}",
+            config.enable_torrentio,
+            config.torrentio_base,
+            config.torrentio_max_results,
+        );
+
         let has_remote_cfg = config.remote_config_url.is_some();
         Self {
             config,
@@ -829,6 +836,7 @@ impl ProviderHub {
         }
 
         // Torrentio (public Stremio torrent addon)
+        tracing::warn!("Torrentio check: enable={}, cooling={}", self.config.enable_torrentio, self.metrics.is_provider_cooling("torrentio"));
         if self.config.enable_torrentio
             && !self.metrics.is_provider_cooling("torrentio")
         {

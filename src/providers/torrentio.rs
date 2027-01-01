@@ -82,25 +82,33 @@ impl TorrentioClient {
 
         let is_tv = meta.media_type == "series" || season.is_some() || episode.is_some();
 
-        // Build Torrentio config path segment
-        let cfg = if self.quality_filter.is_empty() {
-            "sort=qualitysize".to_string()
+        // If the base URL already has config (contains providers=, debrid, torbox=, etc.)
+        // use it as-is. Otherwise prepend a default sort config.
+        let base = if self.torrentio_base.contains("/providers=")
+            || self.torrentio_base.contains("/torbox=")
+            || self.torrentio_base.contains("/realdebrid=")
+            || self.torrentio_base.contains("/debridoptions=")
+            || self.torrentio_base.contains("/sort=")
+        {
+            self.torrentio_base.clone()
+        } else if self.quality_filter.is_empty() {
+            format!("{}/sort=qualitysize", self.torrentio_base)
         } else {
-            format!("sort=qualitysize|{}", self.quality_filter)
+            format!("{}/sort=qualitysize|{}", self.torrentio_base, self.quality_filter)
         };
 
         let url = if is_tv {
             format!(
-                "{}/{cfg}/stream/series/{}:{}:{}.json",
-                self.torrentio_base,
+                "{}/stream/series/{}:{}:{}.json",
+                base,
                 meta.imdb_id,
                 season.unwrap_or(1),
                 episode.unwrap_or(1),
             )
         } else {
             format!(
-                "{}/{cfg}/stream/movie/{}.json",
-                self.torrentio_base, meta.imdb_id
+                "{}/stream/movie/{}.json",
+                base, meta.imdb_id
             )
         };
 
