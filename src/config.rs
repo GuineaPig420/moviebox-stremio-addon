@@ -680,7 +680,7 @@ impl AppConfig {
             .ok()
             .and_then(|v| v.parse().ok())
             .or(file_cfg.torrentio_max_results)
-            .unwrap_or(5);
+            .unwrap_or(2);
 
         let torrentio_quality_filter = env_non_empty("TORRENTIO_QUALITY_FILTER")
             .or(file_cfg.torrentio_quality_filter)
@@ -700,7 +700,7 @@ impl AppConfig {
             .ok()
             .and_then(|v| v.parse().ok())
             .or(file_cfg.stremthru_max_results)
-            .unwrap_or(5);
+            .unwrap_or(2);
 
         let tmdb_api_key = env_non_empty("TMDB_API_KEY").or(file_cfg.tmdb_api_key);
 
@@ -886,11 +886,11 @@ impl AppConfig {
             miruro_base: "https://miruro.cx".to_string(),
             enable_torrentio: false,
             torrentio_base: "https://torrentio.strem.fun".to_string(),
-            torrentio_max_results: 5,
+            torrentio_max_results: 2,
             torrentio_quality_filter: String::new(),
             enable_stremthru: false,
             stremthru_base: String::new(),
-            stremthru_max_results: 5,
+            stremthru_max_results: 2,
             tmdb_api_key: None,
             hedge_delay_ms: 250,
             stream_cache_ttl_secs: 3600,
