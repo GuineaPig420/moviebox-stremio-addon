@@ -116,35 +116,26 @@ impl TorBoxClient {
 
         // Step 1: Query Torrentio for torrent hashes
         let torrents = self.query_torrentio(meta, season, episode).await?;
+        tracing::warn!("TorBox: Torrentio returned {} torrents for {}", torrents.len(), meta.imdb_id);
         if torrents.is_empty() {
             return Ok(Vec::new());
         }
-        debug!(
-            "TorBox: Torrentio returned {} torrents for {}",
-            torrents.len(),
-            meta.imdb_id
-        );
 
         // Step 2: Batch-check TorBox cache
         let hashes: Vec<&str> = torrents
             .iter()
             .filter_map(|t| t.info_hash.as_deref())
             .collect();
+        tracing::warn!("TorBox: {} hashes to check", hashes.len());
         if hashes.is_empty() {
             return Ok(Vec::new());
         }
 
         let cached = self.check_cached(&hashes).await?;
+        tracing::warn!("TorBox: {}/{} hashes cached for {}", cached.len(), hashes.len(), meta.imdb_id);
         if cached.is_empty() {
-            debug!("TorBox: no cached hashes for {}", meta.imdb_id);
             return Ok(Vec::new());
         }
-        debug!(
-            "TorBox: {}/{} hashes cached for {}",
-            cached.len(),
-            hashes.len(),
-            meta.imdb_id
-        );
 
         // Step 3: Resolve download links for top cached results
         let mut streams = Vec::new();

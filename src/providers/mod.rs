@@ -852,7 +852,11 @@ impl ProviderHub {
             set.spawn(async move {
                 let t0 = Instant::now();
                 let res = tb.fetch_streams(&meta, season, episode).await;
+                if let Err(ref e) = res {
+                    tracing::warn!("TorBox ERROR for {}: {e}", meta.imdb_id);
+                }
                 let (streams, err) = unpack_streams("TorBox", &meta.imdb_id, res);
+                tracing::warn!("TorBox resolved {} streams for {}", streams.len(), meta.imdb_id);
                 TaskResult { name: "torbox", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
             });
         }
