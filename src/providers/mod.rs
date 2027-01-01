@@ -1060,7 +1060,10 @@ impl ProviderHub {
         }
 
         // Final quality sort across all providers and cap at desired total
-        let desired_total = self.config.torrentio_max_results + self.config.stremthru_max_results;
+        let mut desired_total = self.config.torrentio_max_results + self.config.stremthru_max_results;
+        if self.config.enable_dahmermovies {
+            desired_total += 1;
+        }
         if streams.len() > desired_total {
             streams.sort_by(|a, b| {
                 stream_quality::stream_rank_score(b).cmp(&stream_quality::stream_rank_score(a))
