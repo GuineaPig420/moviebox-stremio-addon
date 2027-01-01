@@ -110,30 +110,45 @@ impl StremThruClient {
 
         debug!("StremThru returned {} streams for {}", parsed.streams.len(), meta.imdb_id);
 
-        let mut streams = Vec::new();
+        let mut all_streams = Vec::new();
 
         for entry in &parsed.streams {
-            if streams.len() >= self.max_results {
-                break;
-            }
-            // Only take streams with a direct URL (skip magnets)
             let stream_url = match entry.url.as_deref() {
                 Some(u) if !u.is_empty() && u.starts_with("http") => u.to_string(),
                 _ => continue,
             };
 
             if let Some(resolved) = build_resolved_stream(entry, &stream_url) {
-                streams.push(resolved);
+                all_streams.push(resolved);
             }
         }
 
-        streams.sort_by(|a, b| {
-            b.height
-                .cmp(&a.height)
-                .then_with(|| b.file_size.unwrap_or(0).cmp(&a.file_size.unwrap_or(0)))
-        });
+        // Prefer 1080p, non-Hindi (original language) streams, sorted by file size (best bitrate)
+        let mut preferred: Vec<_> = all_streams
+            .iter()
+            .filter(|s| s.height >= 1000 && s.height <= 1100)
+            .filter(|s| !s.is_hindi)
+            .cloned()
+            .collect();
+        preferred.sort_by(|a, b| b.file_size.unwrap_or(0).cmp(&a.file_size.unwrap_or(0)));
 
-        Ok(streams)
+        // Fall back to any non-Hindi streams sorted by resolution + size if not enough 1080p
+        if preferred.len() < self.max_results {
+            let mut fallback: Vec<_> = all_streams
+                .iter()
+                .filter(|s| !s.is_hindi)
+                .filter(|s| !preferred.iter().any(|p| p.url == s.url))
+                .cloned()
+                .collect();
+            fallback.sort_by(|a, b| {
+                b.height.cmp(&a.height)
+                    .then_with(|| b.file_size.unwrap_or(0).cmp(&a.file_size.unwrap_or(0)))
+            });
+            preferred.extend(fallback);
+        }
+
+        preferred.truncate(self.max_results);
+        Ok(preferred)
     }
 }
 
