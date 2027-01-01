@@ -44,7 +44,7 @@ use crate::providers::moviebox::MovieBoxClient;
 use crate::providers::ollyembed::OllyEmbedClient;
 use crate::providers::ranking::{
     filter_english_audio_only, filter_preferred_hindi_streams, filter_quality_first,
-    format_stremio_stream_with_meta_and_profile,
+    format_stremio_stream_with_meta_and_profile, has_english_sub_indicators,
     is_english_subtitle, is_fast_english_1080p_hit,
     is_soft_grace_hit, rank_streams_with_cap, score_stream_for_webos_with_cap,
     sort_subtitles_english_first, StremioStream, StremioSubtitle,
@@ -372,20 +372,30 @@ impl ProviderHub {
                 hindi
             }
             Some(StreamProfile::Anime) => {
-                // Anime profile: prefer Japanese audio, fall back to original/default
-                let japanese: Vec<_> = filtered_streams
+                // Anime profile: prefer Japanese audio, require English subtitles
+                let japanese_with_subs: Vec<_> = filtered_streams
                     .iter()
                     .filter(|s| {
                         let lang = s.audio_language.to_ascii_lowercase();
                         lang.contains("japanese") || lang.contains("jpn") || lang.contains("ja")
                     })
+                    .filter(|s| has_english_sub_indicators(s))
                     .cloned()
                     .collect();
-                if japanese.is_empty() {
-                    // No Japanese audio found — return all streams (original language)
-                    filtered_streams
+                if !japanese_with_subs.is_empty() {
+                    japanese_with_subs
                 } else {
-                    japanese
+                    // Fall back: any stream with English sub indicators
+                    let with_subs: Vec<_> = filtered_streams
+                        .into_iter()
+                        .filter(|s| has_english_sub_indicators(s))
+                        .collect();
+                    if with_subs.is_empty() {
+                        // Last resort: return nothing rather than streams without confirmed English subs
+                        Vec::new()
+                    } else {
+                        with_subs
+                    }
                 }
             }
             Some(StreamProfile::English) | None => {

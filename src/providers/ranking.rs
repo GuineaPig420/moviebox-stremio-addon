@@ -596,6 +596,51 @@ pub fn rank_streams_with_cap(
     streams
 }
 
+/// Check if a stream's metadata indicates English subtitles are available.
+/// For debrid torrent streams, subtitle info is embedded in the filename/title.
+pub fn has_english_sub_indicators(stream: &ResolvedStream) -> bool {
+    let fname = stream.filename.as_deref().unwrap_or("").to_ascii_lowercase();
+    let prov = stream.provider.to_ascii_lowercase();
+    let lang = stream.audio_language.to_ascii_lowercase();
+    let combined = format!("{fname} {prov} {lang}");
+
+    // "Multi Subs" or "MSubs" — multi-sub releases virtually always include English
+    if combined.contains("multi sub") || combined.contains("msub") || combined.contains("multi.sub") {
+        return true;
+    }
+
+    // Explicit English subtitle markers
+    if combined.contains("eng sub") || combined.contains("english sub")
+        || combined.contains("eng.sub") || combined.contains("english.sub")
+        || combined.contains("[eng]") || combined.contains("(eng)")
+    {
+        return true;
+    }
+
+    // For a non-English audio stream (e.g. Japanese), the presence of "english" or "eng"
+    // in the torrent name likely refers to English subtitles
+    let is_non_english_audio = lang.contains("japanese") || lang.contains("jpn")
+        || lang.is_empty() || lang.contains("unknown") || lang.contains("multi");
+    if is_non_english_audio && (fname.contains("english") || contains_token_ascii_ci(&fname, "eng")) {
+        return true;
+    }
+
+    // Known sub groups/sources that reliably include English subs
+    if fname.contains("crunchyroll") || fname.contains("cr-") || fname.contains("funimation")
+        || fname.contains("subsplease") || fname.contains("erai-raws") || fname.contains("judas")
+        || fname.contains("ember") || fname.contains("yameii") || fname.contains("anime time")
+    {
+        return true;
+    }
+
+    // "subs" or "subtitles" anywhere in filename for non-English audio streams
+    if is_non_english_audio && (fname.contains("sub") || fname.contains("subtitle")) {
+        return true;
+    }
+
+    false
+}
+
 pub fn is_english_subtitle(lang: &str) -> bool {
     let l = lang.trim().to_ascii_lowercase();
     l == "en"
@@ -1003,18 +1048,25 @@ fn format_stremio_stream_inner(
             }
             _ => format!("\u{25B7} {release_type}"),
         };
+        // For anime profile: determine actual audio language from stream metadata
         let lang_lower = stream.audio_language.to_ascii_lowercase();
-        let lang_code = if lang_lower.contains("japanese") || lang_lower.contains("jpn") {
-            "JA"
+        let (anime_audio_label, lang_code) = if lang_lower.contains("japanese") || lang_lower.contains("jpn") || lang_lower.contains(" ja") {
+            ("Japanese", "JA")
         } else if lang_lower.contains("english") || lang_lower.contains("eng") {
-            "EN"
-        } else if lang_lower.is_empty() || lang_lower == "unknown" {
-            "JA"
+            // Check if "English" in the metadata actually refers to subs, not audio.
+            // For anime torrents, if the filename also has Japanese indicators, audio is likely Japanese.
+            let fname_lower = stream.filename.as_deref().unwrap_or("").to_ascii_lowercase();
+            if fname_lower.contains("jpn") || fname_lower.contains("japanese") || fname_lower.contains("[ja]") {
+                ("Japanese", "JA")
+            } else {
+                ("English", "EN")
+            }
         } else {
-            "JA"
+            // Empty, "Unknown", "Multi", or anything else → default to Japanese for anime
+            ("Japanese", "JA")
         };
         format!(
-            "{title_line}\n\u{1F39E} {vcodec}\n\u{1F7EA} [{short_prov}] {}\n\u{1F5E3} {audio_badge}\n\u{1F535} {lang_code} \u{00B7} SUB (EN) \u{00BB}{size_line}",
+            "{title_line}\n\u{1F39E} {vcodec}\n\u{1F7EA} [{short_prov}] {}\n\u{1F5E3} {anime_audio_label}\n\u{1F535} {lang_code} \u{00B7} SUB (EN) \u{00BB}{size_line}",
             stream.provider,
         )
     } else {
