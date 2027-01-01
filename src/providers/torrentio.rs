@@ -6,7 +6,7 @@ use serde::Deserialize;
 use std::time::Duration;
 use tracing::debug;
 
-const TORRENTIO_TIMEOUT: Duration = Duration::from_secs(8);
+const TORRENTIO_TIMEOUT: Duration = Duration::from_secs(5);
 const DEFAULT_TORRENTIO_BASE: &str = "https://torrentio.strem.fun";
 
 #[derive(Debug, Deserialize)]

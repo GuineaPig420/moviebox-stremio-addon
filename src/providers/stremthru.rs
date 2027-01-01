@@ -6,7 +6,7 @@ use serde::Deserialize;
 use std::time::Duration;
 use tracing::debug;
 
-const STREMTHRU_TIMEOUT: Duration = Duration::from_secs(10);
+const STREMTHRU_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Deserialize)]
 struct StremioResponse {
