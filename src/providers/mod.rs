@@ -13,6 +13,7 @@ pub mod moviebox;
 pub mod ollyembed;
 pub mod ranking;
 pub mod smashystream;
+pub mod stream_quality;
 pub mod stremthru;
 pub mod superembed;
 pub mod torrentio;
@@ -941,7 +942,9 @@ impl ProviderHub {
                                 qualified_hit = true;
                             }
                         }
-                        if seen_urls.insert(s.url.clone()) {
+                        if seen_urls.insert(s.url.clone())
+                            && !stream_quality::is_duplicate(&s, &streams)
+                        {
                             streams.push(s);
                         }
                     }
@@ -987,6 +990,15 @@ impl ProviderHub {
                     break;
                 }
             }
+        }
+
+        // Final quality sort across all providers and cap at desired total
+        let desired_total = self.config.torrentio_max_results + self.config.stremthru_max_results;
+        if streams.len() > desired_total {
+            streams.sort_by(|a, b| {
+                stream_quality::stream_rank_score(b).cmp(&stream_quality::stream_rank_score(a))
+            });
+            streams.truncate(desired_total);
         }
 
         info!(

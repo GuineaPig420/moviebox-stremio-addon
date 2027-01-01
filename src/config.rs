@@ -383,7 +383,7 @@ impl AppConfig {
 
         let english_subtitles_only = parse_env_bool("ENGLISH_SUBTITLES_ONLY")?
             .or(file_cfg.english_subtitles_only)
-            .unwrap_or(false);
+            .unwrap_or(true);
 
         let max_file_size_gb = parse_env_f64("MAX_FILE_SIZE_GB")?
             .or(file_cfg.max_file_size_gb)

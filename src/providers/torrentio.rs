@@ -1,5 +1,6 @@
 use crate::cache::{CachedImdbMeta, ResolvedStream};
 use crate::providers::fourkhdhub::{parse_human_size, parse_release_metadata};
+use crate::providers::stream_quality::{is_duplicate, stream_rank_score};
 use anyhow::{anyhow, Result};
 use serde::Deserialize;
 use std::time::Duration;
@@ -144,32 +145,26 @@ impl TorrentioClient {
             }
         }
 
-        // Prefer 1080p, non-Hindi (original language) streams, sorted by file size (best bitrate)
-        let mut preferred: Vec<_> = all_streams
-            .iter()
-            .filter(|s| s.height >= 1000 && s.height <= 1100)
+        // Filter out Hindi-only, sort by composite quality score (resolution + release type + size)
+        let mut candidates: Vec<_> = all_streams
+            .into_iter()
             .filter(|s| !s.is_hindi)
-            .cloned()
             .collect();
-        preferred.sort_by(|a, b| b.file_size.unwrap_or(0).cmp(&a.file_size.unwrap_or(0)));
+        candidates.sort_by(|a, b| stream_rank_score(b).cmp(&stream_rank_score(a)));
 
-        // Fall back to any non-Hindi streams sorted by resolution + size if not enough 1080p
-        if preferred.len() < self.max_results {
-            let mut fallback: Vec<_> = all_streams
-                .iter()
-                .filter(|s| !s.is_hindi)
-                .filter(|s| !preferred.iter().any(|p| p.url == s.url))
-                .cloned()
-                .collect();
-            fallback.sort_by(|a, b| {
-                b.height.cmp(&a.height)
-                    .then_with(|| b.file_size.unwrap_or(0).cmp(&a.file_size.unwrap_or(0)))
-            });
-            preferred.extend(fallback);
+        // Deduplicate by normalized filename, return extra for cross-provider dedup
+        let fetch_limit = self.max_results * 2;
+        let mut result = Vec::new();
+        for s in candidates {
+            if result.len() >= fetch_limit {
+                break;
+            }
+            if !is_duplicate(&s, &result) {
+                result.push(s);
+            }
         }
 
-        preferred.truncate(self.max_results);
-        Ok(preferred)
+        Ok(result)
     }
 }
 
