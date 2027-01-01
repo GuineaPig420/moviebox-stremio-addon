@@ -1,6 +1,6 @@
 use crate::cache::{CachedImdbMeta, ResolvedStream};
 use crate::providers::fourkhdhub::{parse_human_size, parse_release_metadata};
-use crate::providers::stream_quality::{is_duplicate, stream_rank_score};
+use crate::providers::stream_quality::stream_rank_score;
 use anyhow::{anyhow, Result};
 use serde::Deserialize;
 use std::time::Duration;
@@ -136,34 +136,19 @@ impl TorrentioClient {
 
         debug!("Torrentio returned {} streams for {}", parsed.streams.len(), meta.imdb_id);
 
-        let mut all_streams = Vec::new();
-
-        for torrent in &parsed.streams {
+        // Cap parsing to first 15 streams to avoid processing hundreds
+        let mut candidates = Vec::new();
+        for torrent in parsed.streams.iter().take(15) {
             if let Some(resolved) = build_resolved_stream(torrent) {
-                all_streams.push(resolved);
+                if !resolved.is_hindi {
+                    candidates.push(resolved);
+                }
             }
         }
-
-        // Filter out Hindi-only, sort by composite quality score (resolution + release type + size)
-        let mut candidates: Vec<_> = all_streams
-            .into_iter()
-            .filter(|s| !s.is_hindi)
-            .collect();
         candidates.sort_by(|a, b| stream_rank_score(b).cmp(&stream_rank_score(a)));
+        candidates.truncate(self.max_results);
 
-        // Deduplicate by normalized filename, return extra for cross-provider dedup
-        let fetch_limit = self.max_results * 2;
-        let mut result = Vec::new();
-        for s in candidates {
-            if result.len() >= fetch_limit {
-                break;
-            }
-            if !is_duplicate(&s, &result) {
-                result.push(s);
-            }
-        }
-
-        Ok(result)
+        Ok(candidates)
     }
 }
 

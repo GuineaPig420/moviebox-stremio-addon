@@ -942,9 +942,7 @@ impl ProviderHub {
                                 qualified_hit = true;
                             }
                         }
-                        if seen_urls.insert(s.url.clone())
-                            && !stream_quality::is_duplicate(&s, &streams)
-                        {
+                        if seen_urls.insert(s.url.clone()) {
                             streams.push(s);
                         }
                     }
