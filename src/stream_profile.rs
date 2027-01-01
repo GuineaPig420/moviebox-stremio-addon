@@ -17,9 +17,9 @@ impl StreamProfile {
 
     pub fn manifest_name(&self) -> &'static str {
         match self {
-            Self::English => "MovieBox English",
-            Self::Indian => "MovieBox Indian",
-            Self::Anime => "MovieBox Anime",
+            Self::English => "Vellys English",
+            Self::Indian => "Vellys Indian",
+            Self::Anime => "Vellys Anime",
         }
     }
 

@@ -313,19 +313,18 @@ async fn not_found_handler() -> StatusCode {
 fn manifest_response_with_profile(public_mode: bool, profile: Option<&StreamProfile>) -> Response {
     let name = match profile {
         Some(p) => p.manifest_name(),
-        None => if public_mode { "MovieBox Stremio Addon" } else { "MovieBox Private Debrid" },
+        None => "Vellys Stream Addon",
     };
     let addon_id = match profile {
-        Some(StreamProfile::Indian) => "org.personal.moviebox.stremio.indian",
-        Some(StreamProfile::Anime) => "org.personal.moviebox.stremio.anime",
-        _ => "org.personal.moviebox.stremio",
+        Some(StreamProfile::Indian) => "org.personal.vellys.stream.indian",
+        Some(StreamProfile::Anime) => "org.personal.vellys.stream.anime",
+        _ => "org.personal.vellys.stream",
     };
     let manifest = StremioManifest {
         id: addon_id.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         name: name.to_string(),
-        description: "⚡ Ultra-Fast Rust Stremio & Nuvio Addon | Netflix Auto-Failover (bingeGroup) | Auto-Healing Domains"
-            .to_string(),
+        description: "Claude is goated".to_string(),
         resources: vec!["stream".to_string(), "subtitles".to_string()],
         types: vec!["movie".to_string(), "series".to_string()],
         id_prefixes: vec!["tt".to_string()],
