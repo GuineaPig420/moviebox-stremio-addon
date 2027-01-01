@@ -372,31 +372,9 @@ impl ProviderHub {
                 hindi
             }
             Some(StreamProfile::Anime) => {
-                // Anime profile: prefer Japanese audio, require English subtitles
-                let japanese_with_subs: Vec<_> = filtered_streams
-                    .iter()
-                    .filter(|s| {
-                        let lang = s.audio_language.to_ascii_lowercase();
-                        lang.contains("japanese") || lang.contains("jpn") || lang.contains("ja")
-                    })
-                    .filter(|s| has_english_sub_indicators(s))
-                    .cloned()
-                    .collect();
-                if !japanese_with_subs.is_empty() {
-                    japanese_with_subs
-                } else {
-                    // Fall back: any stream with English sub indicators
-                    let with_subs: Vec<_> = filtered_streams
-                        .into_iter()
-                        .filter(|s| has_english_sub_indicators(s))
-                        .collect();
-                    if with_subs.is_empty() {
-                        // Last resort: return nothing rather than streams without confirmed English subs
-                        Vec::new()
-                    } else {
-                        with_subs
-                    }
-                }
+                // Anime profile: allow all streams through, ranking handles preference
+                // (Japanese audio + English subs ranked highest via anime_sort_score)
+                filtered_streams
             }
             Some(StreamProfile::English) => {
                 // English profile: prefer English audio, but allow original language
@@ -444,8 +422,36 @@ impl ProviderHub {
             self.config.max_file_size_bytes,
         );
 
-        // Skip hindi_only filtering when a profile is active (profile already handled language)
-        let ranked = if profile.is_some() {
+        // Profile-specific post-ranking
+        let ranked = if matches!(profile, Some(StreamProfile::Anime)) {
+            // Anime: re-sort to prefer Japanese audio + English sub indicators
+            ranked.sort_by(|a, b| {
+                let anime_score = |s: &ResolvedStream| -> i32 {
+                    let lang = s.audio_language.to_ascii_lowercase();
+                    let mut score = 0i32;
+                    // Japanese audio preferred
+                    if lang.contains("japanese") || lang.contains("jpn") || lang.contains(" ja")
+                        || lang.is_empty() || lang.contains("unknown") {
+                        score += 500;
+                    }
+                    // English sub indicators preferred
+                    if has_english_sub_indicators(s) {
+                        score += 300;
+                    }
+                    score
+                };
+                let sa = anime_score(a) + score_stream_for_webos_with_cap(
+                    a, &self.config.preferred_audio, self.config.max_file_size_bytes,
+                ) as i32;
+                let sb = anime_score(b) + score_stream_for_webos_with_cap(
+                    b, &self.config.preferred_audio, self.config.max_file_size_bytes,
+                ) as i32;
+                sb.cmp(&sa)
+                    .then_with(|| b.height.cmp(&a.height))
+                    .then_with(|| b.cdn_rank.cmp(&a.cdn_rank))
+            });
+            ranked
+        } else if profile.is_some() {
             ranked
         } else {
             match user_cfg {
