@@ -972,6 +972,7 @@ impl ProviderHub {
         let mut early_exit_reason: Option<&'static str> = None;
         let mut soft_grace_armed_by: Option<&'static str> = None;
         let mut soft_grace_sleep: Option<Pin<Box<tokio::time::Sleep>>> = None;
+        let mut dahmer_returned = !self.config.enable_dahmermovies;
         let deadline = tokio::time::sleep(HARD_TIMEOUT);
         tokio::pin!(deadline);
 
@@ -986,6 +987,9 @@ impl ProviderHub {
                     let Some(Ok(tr)) = res else {
                         continue;
                     };
+                    if tr.name == "dahmermovies" {
+                        dahmer_returned = true;
+                    }
                     let stream_count = tr.streams.len();
                     let (status_err, is_timeout, is_other) = match tr.err {
                         Some(ref e) => {
@@ -1033,7 +1037,8 @@ impl ProviderHub {
                     let grace_dur = Duration::from_millis(self.config.soft_grace_ms);
                     // Aggressive Early-Exit: any verified 1080p+ English stream arriving in <800ms
                     // immediately aborts all other pending tasks (never risks hitting the 7s deadline).
-                    if fast_english_hit && !self.config.hindi_only && t_all.elapsed() < grace_dur {
+                    // Wait for DahmerMovies if enabled — it's slower due to per-host spacing.
+                    if fast_english_hit && !self.config.hindi_only && t_all.elapsed() < grace_dur && dahmer_returned {
                         early_exit_reason = Some(tr.name);
                         set.abort_all();
                         break;
@@ -1041,7 +1046,7 @@ impl ProviderHub {
 
                     if qualified_hit && !self.config.hindi_only && soft_grace_sleep.is_none() {
                         soft_grace_armed_by = Some(tr.name);
-                        if self.config.soft_grace_ms == 0 {
+                        if self.config.soft_grace_ms == 0 && dahmer_returned {
                             early_exit_reason = Some(tr.name);
                             set.abort_all();
                             break;
@@ -1054,7 +1059,7 @@ impl ProviderHub {
                     if let Some(ref mut s) = soft_grace_sleep {
                         s.as_mut().await;
                     }
-                }, if soft_grace_sleep.is_some() => {
+                }, if soft_grace_sleep.is_some() && dahmer_returned => {
                     early_exit_reason = soft_grace_armed_by;
                     set.abort_all();
                     break;
