@@ -44,7 +44,8 @@ use crate::providers::moviebox::MovieBoxClient;
 use crate::providers::ollyembed::OllyEmbedClient;
 use crate::providers::ranking::{
     filter_english_audio_only, filter_preferred_hindi_streams, filter_quality_first,
-    format_stremio_stream_with_meta, is_english_subtitle, is_fast_english_1080p_hit,
+    format_stremio_stream_with_meta_and_profile,
+    is_english_subtitle, is_fast_english_1080p_hit,
     is_soft_grace_hit, rank_streams_with_cap, score_stream_for_webos_with_cap,
     sort_subtitles_english_first, StremioStream, StremioSubtitle,
 };
@@ -448,37 +449,25 @@ impl ProviderHub {
         let mut top_target_id: Option<String> = None;
         for stream in ranked {
             if self.config.direct_link_mode {
-                // Zero-Egress Direct Link Mode: only emit open CDN links that do not require
-                // Referer, Origin, or Cookie headers (Stremio's native player will not send them).
                 if !is_direct_link_safe(&stream, self.config.allow_insecure_test_upstream) {
                     continue;
                 }
-                out.push(format_stremio_stream_with_meta(
-                    &stream,
-                    stream.url.clone(),
-                    cache_hit,
-                    &content.media_type,
-                    &content.imdb_id,
-                    content.season,
-                    content.episode,
-                    meta_title,
-                    meta_year,
+                out.push(format_stremio_stream_with_meta_and_profile(
+                    &stream, stream.url.clone(), cache_hit,
+                    &content.media_type, &content.imdb_id,
+                    content.season, content.episode,
+                    meta_title, meta_year, profile,
                 ));
             } else {
                 let (target_id, play_url) = self.register_and_sign_stream(&stream, content, base_url);
                 if top_target_id.is_none() && !stream.is_dash {
                     top_target_id = Some(target_id);
                 }
-                out.push(format_stremio_stream_with_meta(
-                    &stream,
-                    play_url,
-                    cache_hit,
-                    &content.media_type,
-                    &content.imdb_id,
-                    content.season,
-                    content.episode,
-                    meta_title,
-                    meta_year,
+                out.push(format_stremio_stream_with_meta_and_profile(
+                    &stream, play_url, cache_hit,
+                    &content.media_type, &content.imdb_id,
+                    content.season, content.episode,
+                    meta_title, meta_year, profile,
                 ));
             }
         }

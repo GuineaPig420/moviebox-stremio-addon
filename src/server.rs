@@ -310,7 +310,7 @@ async fn not_found_handler() -> StatusCode {
     StatusCode::NOT_FOUND
 }
 
-fn manifest_response_with_profile(public_mode: bool, profile: Option<&StreamProfile>) -> Response {
+fn manifest_response_with_profile(_public_mode: bool, profile: Option<&StreamProfile>) -> Response {
     let name = match profile {
         Some(p) => p.manifest_name(),
         None => "Vellys Stream Addon",

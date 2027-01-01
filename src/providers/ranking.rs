@@ -650,7 +650,7 @@ pub fn format_stremio_stream(
     proxy_play_url: String,
     cache_hit: bool,
 ) -> StremioStream {
-    format_stremio_stream_inner(stream, proxy_play_url, cache_hit, None, None)
+    format_stremio_stream_inner(stream, proxy_play_url, cache_hit, None, None, None, None, None)
 }
 
 pub fn format_stremio_stream_for_content(
@@ -696,7 +696,31 @@ pub fn format_stremio_stream_with_meta(
         title,
         year,
     );
-    format_stremio_stream_inner(stream, proxy_play_url, cache_hit, Some(binge), release_filename)
+    format_stremio_stream_inner(stream, proxy_play_url, cache_hit, Some(binge), release_filename, None, None, None)
+}
+
+pub fn format_stremio_stream_with_meta_and_profile(
+    stream: &ResolvedStream,
+    proxy_play_url: String,
+    cache_hit: bool,
+    media_type: &str,
+    imdb_id: &str,
+    season: Option<u32>,
+    episode: Option<u32>,
+    title: Option<&str>,
+    year: Option<u16>,
+    profile: Option<&crate::stream_profile::StreamProfile>,
+) -> StremioStream {
+    let binge = build_binge_group(media_type, imdb_id, season, episode);
+    let release_filename = synthesize_release_filename(
+        stream,
+        media_type,
+        season,
+        episode,
+        title,
+        year,
+    );
+    format_stremio_stream_inner(stream, proxy_play_url, cache_hit, Some(binge), release_filename, profile, title, season.zip(episode))
 }
 
 /// Build a PTT/AIOStreams-compatible release filename for `behaviorHints.filename`.
@@ -837,6 +861,9 @@ fn format_stremio_stream_inner(
     cache_hit: bool,
     explicit_binge_group: Option<String>,
     explicit_filename: Option<String>,
+    profile: Option<&crate::stream_profile::StreamProfile>,
+    meta_title: Option<&str>,
+    season_episode: Option<(u32, u32)>,
 ) -> StremioStream {
     let res_badge = match stream.height {
         2160.. => "4K 2160p",
@@ -962,11 +989,41 @@ fn format_stremio_stream_inner(
         format!("\n\u{1F4E6} {size_part}")
     };
 
-    let description = format!(
-        "\u{1F39E} {vcodec} \u{00B7} {}\n\u{1F7EA} [{short_prov}] {}\n\u{1F5E3} {audio_badge}{size_line}{source_line}",
-        stream.audio_codec,
-        stream.provider,
-    );
+    let is_anime_profile = matches!(profile, Some(crate::stream_profile::StreamProfile::Anime));
+
+    let description = if is_anime_profile {
+        let title_line = match (meta_title, season_episode) {
+            (Some(t), Some((s, e))) => {
+                let short_title = if t.len() > 18 { format!("{}...", &t[..18]) } else { t.to_string() };
+                format!("\u{1F3AC} {} S{:02}\u{00B7}E{:02} \u{25B7} {release_type}", short_title, s, e)
+            }
+            (Some(t), None) => {
+                let short_title = if t.len() > 25 { format!("{}...", &t[..25]) } else { t.to_string() };
+                format!("\u{1F3AC} {} \u{25B7} {release_type}", short_title)
+            }
+            _ => format!("\u{25B7} {release_type}"),
+        };
+        let lang_lower = stream.audio_language.to_ascii_lowercase();
+        let lang_code = if lang_lower.contains("japanese") || lang_lower.contains("jpn") {
+            "JA"
+        } else if lang_lower.contains("english") || lang_lower.contains("eng") {
+            "EN"
+        } else if lang_lower.is_empty() || lang_lower == "unknown" {
+            "JA"
+        } else {
+            "JA"
+        };
+        format!(
+            "{title_line}\n\u{1F39E} {vcodec}\n\u{1F7EA} [{short_prov}] {}\n\u{1F5E3} {audio_badge}\n\u{1F535} {lang_code} \u{00B7} SUB (EN) \u{00BB}{size_line}",
+            stream.provider,
+        )
+    } else {
+        format!(
+            "\u{1F39E} {vcodec} \u{00B7} {}\n\u{1F7EA} [{short_prov}] {}\n\u{1F5E3} {audio_badge}{size_line}{source_line}",
+            stream.audio_codec,
+            stream.provider,
+        )
+    };
 
     let is_web_ready = is_stream_web_ready(stream);
 
