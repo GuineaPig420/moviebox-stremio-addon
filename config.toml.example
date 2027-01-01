@@ -26,7 +26,14 @@ hedge_delay_ms = 450
 stream_cache_ttl_secs = 1800
 
 # Torrentio — public Stremio torrent addon. Returns torrent/magnet streams.
+# Configure with debrid at https://torrentio.strem.fun/configure then copy the URL.
 # enable_torrentio = true
 # torrentio_base = "https://torrentio.strem.fun"
 # torrentio_max_results = 5           # max streams to return (default 5)
 # torrentio_quality_filter = ""       # e.g. "qualityfilter=brremux,hdrall,dolbyvision,4k|language=english"
+
+# StremThru — debrid stream resolver (self-hosted or public instance).
+# Set stremthru_base to your StremThru addon URL (with config). Auto-enabled when set.
+# enable_stremthru = true
+# stremthru_base = "https://your-stremthru-instance.com/stremio/v1/your-config"
+# stremthru_max_results = 5

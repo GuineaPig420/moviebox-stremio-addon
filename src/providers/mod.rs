@@ -13,6 +13,7 @@ pub mod moviebox;
 pub mod ollyembed;
 pub mod ranking;
 pub mod smashystream;
+pub mod stremthru;
 pub mod superembed;
 pub mod torrentio;
 pub mod videasy;
@@ -49,6 +50,7 @@ use crate::providers::ranking::{
 use crate::user_config::{AudioPref, UserConfig};
 use crate::providers::smashystream::SmashyStreamClient;
 use crate::providers::superembed::SuperEmbedClient;
+use crate::providers::stremthru::StremThruClient;
 use crate::providers::torrentio::TorrentioClient;
 use crate::providers::videasy::VideasyClient;
 use crate::providers::vidora::VidoraClient;
@@ -101,6 +103,7 @@ pub struct ProviderHub {
     pub catflix: Arc<CatflixClient>,
     pub miruro: Arc<MiruroClient>,
     pub torrentio: Arc<TorrentioClient>,
+    pub stremthru: Arc<StremThruClient>,
     prewarm_inflight: DashSet<String>,
     swr_inflight: DashSet<String>,
     bundle_locks: DashMap<String, Arc<Mutex<()>>>,
@@ -269,6 +272,19 @@ impl ProviderHub {
             config.torrentio_max_results,
         );
 
+        let stremthru = Arc::new(StremThruClient::new(
+            api_client.clone(),
+            config.stremthru_base.clone(),
+            config.stremthru_max_results,
+        ));
+
+        tracing::warn!(
+            "STREMTHRU STARTUP: enable={}, configured={}, base={}",
+            config.enable_stremthru,
+            stremthru.is_configured(),
+            config.stremthru_base,
+        );
+
         let has_remote_cfg = config.remote_config_url.is_some();
         Self {
             config,
@@ -295,6 +311,7 @@ impl ProviderHub {
             catflix,
             miruro,
             torrentio,
+            stremthru,
             prewarm_inflight: DashSet::new(),
             swr_inflight: DashSet::new(),
             bundle_locks: DashMap::new(),
@@ -849,6 +866,23 @@ impl ProviderHub {
                 let res = tc.fetch_streams(&meta, season, episode).await;
                 let (streams, err) = unpack_streams("Torrentio", &meta.imdb_id, res);
                 TaskResult { name: "torrentio", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
+            });
+        }
+
+        // StremThru (debrid-resolved streams via StremThru addon)
+        if self.config.enable_stremthru
+            && self.stremthru.is_configured()
+            && !self.metrics.is_provider_cooling("stremthru")
+        {
+            let st = Arc::clone(&self.stremthru);
+            let meta = meta.clone();
+            let season = content.season;
+            let episode = content.episode;
+            set.spawn(async move {
+                let t0 = Instant::now();
+                let res = st.fetch_streams(&meta, season, episode).await;
+                let (streams, err) = unpack_streams("StremThru", &meta.imdb_id, res);
+                TaskResult { name: "stremthru", streams, subs: Vec::new(), latency_ms: t0.elapsed().as_millis() as u64, err }
             });
         }
 

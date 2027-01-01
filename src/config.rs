@@ -121,6 +121,9 @@ struct FileConfig {
     torrentio_base: Option<String>,
     torrentio_max_results: Option<usize>,
     torrentio_quality_filter: Option<String>,
+    enable_stremthru: Option<bool>,
+    stremthru_base: Option<String>,
+    stremthru_max_results: Option<usize>,
     tmdb_api_key: Option<String>,
     hedge_delay_ms: Option<u64>,
     stream_cache_ttl_secs: Option<u64>,
@@ -207,6 +210,9 @@ pub struct AppConfig {
     pub torrentio_base: String,
     pub torrentio_max_results: usize,
     pub torrentio_quality_filter: String,
+    pub enable_stremthru: bool,
+    pub stremthru_base: String,
+    pub stremthru_max_results: usize,
     pub tmdb_api_key: Option<String>,
     pub hedge_delay_ms: u64,
     pub stream_cache_ttl_secs: u64,
@@ -680,6 +686,22 @@ impl AppConfig {
             .or(file_cfg.torrentio_quality_filter)
             .unwrap_or_default();
 
+        let stremthru_base = env_non_empty("STREMTHRU_BASE")
+            .or(file_cfg.stremthru_base)
+            .unwrap_or_default()
+            .trim_end_matches('/')
+            .to_string();
+
+        let enable_stremthru = parse_env_bool("ENABLE_STREMTHRU")?
+            .or(file_cfg.enable_stremthru)
+            .unwrap_or(!stremthru_base.is_empty());
+
+        let stremthru_max_results = env::var("STREMTHRU_MAX_RESULTS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .or(file_cfg.stremthru_max_results)
+            .unwrap_or(5);
+
         let tmdb_api_key = env_non_empty("TMDB_API_KEY").or(file_cfg.tmdb_api_key);
 
         let hedge_delay_ms = parse_env_u64("HEDGE_DELAY_MS")?
@@ -775,6 +797,9 @@ impl AppConfig {
             torrentio_base,
             torrentio_max_results,
             torrentio_quality_filter,
+            enable_stremthru,
+            stremthru_base,
+            stremthru_max_results,
             tmdb_api_key,
             hedge_delay_ms,
             stream_cache_ttl_secs,
@@ -863,6 +888,9 @@ impl AppConfig {
             torrentio_base: "https://torrentio.strem.fun".to_string(),
             torrentio_max_results: 5,
             torrentio_quality_filter: String::new(),
+            enable_stremthru: false,
+            stremthru_base: String::new(),
+            stremthru_max_results: 5,
             tmdb_api_key: None,
             hedge_delay_ms: 250,
             stream_cache_ttl_secs: 3600,
