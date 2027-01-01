@@ -127,6 +127,8 @@ pub struct StremioManifest {
     pub id_prefixes: Vec<String>,
     pub catalogs: Vec<serde_json::Value>,
     pub behavior_hints: serde_json::Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -184,6 +186,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             get(public_subtitles_cfg_with_extra),
         )
         .route("/health", get(public_health))
+        .route("/logo.webp", get(serve_logo))
         // Private authenticated routes (require valid SECRET_KEY)
         .route("/{secret}/manifest.json", get(get_manifest))
         .route("/{secret}/c/{cfg}/manifest.json", get(get_manifest_with_cfg))
@@ -310,7 +313,20 @@ async fn not_found_handler() -> StatusCode {
     StatusCode::NOT_FOUND
 }
 
-fn manifest_response_with_profile(_public_mode: bool, profile: Option<&StreamProfile>) -> Response {
+async fn serve_logo() -> Response {
+    const LOGO_BYTES: &[u8] = include_bytes!("../static/logo.webp");
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "image/webp"),
+            (header::CACHE_CONTROL, "public, max-age=86400"),
+        ],
+        LOGO_BYTES,
+    )
+        .into_response()
+}
+
+fn manifest_response_with_profile(_public_mode: bool, profile: Option<&StreamProfile>, base_url: &str) -> Response {
     let name = match profile {
         Some(p) => p.manifest_name(),
         None => "Vellys Stream Addon",
@@ -333,6 +349,7 @@ fn manifest_response_with_profile(_public_mode: bool, profile: Option<&StreamPro
             "configurable": false,
             "configurationRequired": false
         }),
+        logo: Some(format!("{base_url}/logo.webp")),
     };
     (
         StatusCode::OK,
@@ -344,23 +361,27 @@ fn manifest_response_with_profile(_public_mode: bool, profile: Option<&StreamPro
 
 // --- Public Mode Handlers ---
 
-async fn public_root(State(state): State<Arc<AppState>>) -> Result<Response, StatusCode> {
+async fn public_root(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
-    Ok(manifest_response_with_profile(true, None))
+    let base = infer_public_base(&headers, state.config.public_base_url.as_deref());
+    Ok(manifest_response_with_profile(true, None, &base))
 }
 
-async fn public_manifest(State(state): State<Arc<AppState>>) -> Result<Response, StatusCode> {
+async fn public_manifest(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
-    Ok(manifest_response_with_profile(true, None))
+    let base = infer_public_base(&headers, state.config.public_base_url.as_deref());
+    Ok(manifest_response_with_profile(true, None, &base))
 }
 
 async fn public_manifest_with_cfg(
     State(state): State<Arc<AppState>>,
     Path(cfg_raw): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
     let _ = parse_user_cfg(&cfg_raw)?;
-    Ok(manifest_response_with_profile(true, None))
+    let base = infer_public_base(&headers, state.config.public_base_url.as_deref());
+    Ok(manifest_response_with_profile(true, None, &base))
 }
 
 async fn public_streams(
@@ -455,27 +476,33 @@ async fn public_health(State(state): State<Arc<AppState>>) -> Result<Response, S
 async fn get_manifest(
     State(state): State<Arc<AppState>>,
     Path(secret): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
-    Ok(manifest_response_with_profile(state.config.public_mode, None))
+    let base = infer_public_base(&headers, state.config.public_base_url.as_deref());
+    Ok(manifest_response_with_profile(state.config.public_mode, None, &base))
 }
 
 async fn get_manifest_with_cfg(
     State(state): State<Arc<AppState>>,
     Path((secret, cfg_raw)): Path<(String, String)>,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
     let _ = parse_user_cfg(&cfg_raw)?;
-    Ok(manifest_response_with_profile(state.config.public_mode, None))
+    let base = infer_public_base(&headers, state.config.public_base_url.as_deref());
+    Ok(manifest_response_with_profile(state.config.public_mode, None, &base))
 }
 
 async fn get_manifest_profile(
     State(state): State<Arc<AppState>>,
     Path((secret, profile_str)): Path<(String, String)>,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
     let profile = StreamProfile::from_str(&profile_str).ok_or(StatusCode::NOT_FOUND)?;
-    Ok(manifest_response_with_profile(state.config.public_mode, Some(&profile)))
+    let base = infer_public_base(&headers, state.config.public_base_url.as_deref());
+    Ok(manifest_response_with_profile(state.config.public_mode, Some(&profile), &base))
 }
 
 async fn get_streams_profile(
