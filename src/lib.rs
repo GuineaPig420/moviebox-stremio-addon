@@ -7,4 +7,5 @@ pub mod proxy;
 pub mod remote_config;
 pub mod security;
 pub mod server;
+pub mod stream_profile;
 pub mod user_config;

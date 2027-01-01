@@ -119,9 +119,7 @@ impl StremThruClient {
                 _ => continue,
             };
             if let Some(resolved) = build_resolved_stream(entry, &stream_url) {
-                if !resolved.is_hindi {
-                    candidates.push(resolved);
-                }
+                candidates.push(resolved);
             }
         }
         candidates.sort_by(|a, b| stream_rank_score(b).cmp(&stream_rank_score(a)));

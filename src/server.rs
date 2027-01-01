@@ -5,6 +5,7 @@ use crate::providers::ranking::{StremioStream, StremioSubtitle};
 use crate::providers::ProviderHub;
 use crate::proxy::{cors_preflight_response, infer_public_base, ProxyManager};
 use crate::security::{constant_time_secret_eq, now_unix_secs, sanitize_path_for_log, TokenKind};
+use crate::stream_profile::StreamProfile;
 use crate::user_config::UserConfig;
 use axum::extract::{Path, Request, State};
 use axum::http::{header, HeaderMap, Method, StatusCode};
@@ -212,6 +213,11 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/{secret}/c/{cfg}/subtitles/{media_type}/{id}/{extra}",
             get(get_subtitles_cfg_with_extra),
         )
+        .route("/{secret}/p/{profile}/manifest.json", get(get_manifest_profile))
+        .route("/{secret}/p/{profile}/stream/{media_type}/{id}", get(get_streams_profile))
+        .route("/{secret}/p/{profile}/stream/{media_type}/{id}/{extra}", get(get_streams_profile_with_extra))
+        .route("/{secret}/p/{profile}/subtitles/{media_type}/{id}", get(get_subtitles_profile))
+        .route("/{secret}/p/{profile}/subtitles/{media_type}/{id}/{extra}", get(get_subtitles_profile_with_extra))
         .route("/{secret}/health", get(get_health))
         // Proxy routes (hard 403 Forbidden whenever PUBLIC_MODE=true)
         .route(
@@ -304,14 +310,18 @@ async fn not_found_handler() -> StatusCode {
     StatusCode::NOT_FOUND
 }
 
-fn manifest_response(public_mode: bool) -> Response {
-    let name = if public_mode {
-        "MovieBox Stremio Addon"
-    } else {
-        "MovieBox Private Debrid"
+fn manifest_response_with_profile(public_mode: bool, profile: Option<&StreamProfile>) -> Response {
+    let name = match profile {
+        Some(p) => p.manifest_name(),
+        None => if public_mode { "MovieBox Stremio Addon" } else { "MovieBox Private Debrid" },
+    };
+    let addon_id = match profile {
+        Some(StreamProfile::Indian) => "org.personal.moviebox.stremio.indian",
+        Some(StreamProfile::Anime) => "org.personal.moviebox.stremio.anime",
+        _ => "org.personal.moviebox.stremio",
     };
     let manifest = StremioManifest {
-        id: "org.personal.moviebox.stremio".to_string(),
+        id: addon_id.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         name: name.to_string(),
         description: "⚡ Ultra-Fast Rust Stremio & Nuvio Addon | Netflix Auto-Failover (bingeGroup) | Auto-Healing Domains"
@@ -337,12 +347,12 @@ fn manifest_response(public_mode: bool) -> Response {
 
 async fn public_root(State(state): State<Arc<AppState>>) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
-    Ok(manifest_response(true))
+    Ok(manifest_response_with_profile(true, None))
 }
 
 async fn public_manifest(State(state): State<Arc<AppState>>) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
-    Ok(manifest_response(true))
+    Ok(manifest_response_with_profile(true, None))
 }
 
 async fn public_manifest_with_cfg(
@@ -351,7 +361,7 @@ async fn public_manifest_with_cfg(
 ) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
     let _ = parse_user_cfg(&cfg_raw)?;
-    Ok(manifest_response(true))
+    Ok(manifest_response_with_profile(true, None))
 }
 
 async fn public_streams(
@@ -360,7 +370,7 @@ async fn public_streams(
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None, None).await
 }
 
 async fn public_streams_with_extra(
@@ -369,7 +379,7 @@ async fn public_streams_with_extra(
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None, None).await
 }
 
 async fn public_streams_cfg(
@@ -379,7 +389,7 @@ async fn public_streams_cfg(
 ) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
     let cfg = parse_user_cfg(&cfg_raw)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg)).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg), None).await
 }
 
 async fn public_streams_cfg_with_extra(
@@ -389,7 +399,7 @@ async fn public_streams_cfg_with_extra(
 ) -> Result<Response, StatusCode> {
     require_public_mode(&state)?;
     let cfg = parse_user_cfg(&cfg_raw)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg)).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg), None).await
 }
 
 async fn public_subtitles(
@@ -448,7 +458,7 @@ async fn get_manifest(
     Path(secret): Path<String>,
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
-    Ok(manifest_response(state.config.public_mode))
+    Ok(manifest_response_with_profile(state.config.public_mode, None))
 }
 
 async fn get_manifest_with_cfg(
@@ -457,7 +467,56 @@ async fn get_manifest_with_cfg(
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
     let _ = parse_user_cfg(&cfg_raw)?;
-    Ok(manifest_response(state.config.public_mode))
+    Ok(manifest_response_with_profile(state.config.public_mode, None))
+}
+
+async fn get_manifest_profile(
+    State(state): State<Arc<AppState>>,
+    Path((secret, profile_str)): Path<(String, String)>,
+) -> Result<Response, StatusCode> {
+    verify_secret_path(&secret, &state)?;
+    let profile = StreamProfile::from_str(&profile_str).ok_or(StatusCode::NOT_FOUND)?;
+    Ok(manifest_response_with_profile(state.config.public_mode, Some(&profile)))
+}
+
+async fn get_streams_profile(
+    State(state): State<Arc<AppState>>,
+    Path((secret, profile_str, media_type, raw_id)): Path<(String, String, String, String)>,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    verify_secret_path(&secret, &state)?;
+    let profile = StreamProfile::from_str(&profile_str).ok_or(StatusCode::NOT_FOUND)?;
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None, Some(&profile)).await
+}
+
+async fn get_streams_profile_with_extra(
+    State(state): State<Arc<AppState>>,
+    Path((secret, profile_str, media_type, raw_id, _extra)): Path<(String, String, String, String, String)>,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    verify_secret_path(&secret, &state)?;
+    let profile = StreamProfile::from_str(&profile_str).ok_or(StatusCode::NOT_FOUND)?;
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None, Some(&profile)).await
+}
+
+async fn get_subtitles_profile(
+    State(state): State<Arc<AppState>>,
+    Path((secret, profile_str, media_type, raw_id)): Path<(String, String, String, String)>,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    verify_secret_path(&secret, &state)?;
+    let _profile = StreamProfile::from_str(&profile_str).ok_or(StatusCode::NOT_FOUND)?;
+    resolve_subtitles_inner(&state, &media_type, &raw_id, &headers).await
+}
+
+async fn get_subtitles_profile_with_extra(
+    State(state): State<Arc<AppState>>,
+    Path((secret, profile_str, media_type, raw_id, _extra)): Path<(String, String, String, String, String)>,
+    headers: HeaderMap,
+) -> Result<Response, StatusCode> {
+    verify_secret_path(&secret, &state)?;
+    let _profile = StreamProfile::from_str(&profile_str).ok_or(StatusCode::NOT_FOUND)?;
+    resolve_subtitles_inner(&state, &media_type, &raw_id, &headers).await
 }
 
 async fn get_streams(
@@ -466,7 +525,7 @@ async fn get_streams(
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None, None).await
 }
 
 async fn get_streams_with_extra(
@@ -475,7 +534,7 @@ async fn get_streams_with_extra(
     headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, None, None).await
 }
 
 async fn get_streams_cfg(
@@ -485,7 +544,7 @@ async fn get_streams_cfg(
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
     let cfg = parse_user_cfg(&cfg_raw)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg)).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg), None).await
 }
 
 async fn get_streams_cfg_with_extra(
@@ -501,7 +560,7 @@ async fn get_streams_cfg_with_extra(
 ) -> Result<Response, StatusCode> {
     verify_secret_path(&secret, &state)?;
     let cfg = parse_user_cfg(&cfg_raw)?;
-    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg)).await
+    resolve_streams_inner(&state, &media_type, &raw_id, &headers, Some(&cfg), None).await
 }
 
 async fn resolve_streams_inner(
@@ -510,6 +569,7 @@ async fn resolve_streams_inner(
     raw_id: &str,
     headers: &HeaderMap,
     user_cfg: Option<&UserConfig>,
+    profile: Option<&StreamProfile>,
 ) -> Result<Response, StatusCode> {
     let Ok(content) = StremioContentId::parse(media_type, raw_id) else {
         return Ok(Json(StreamsResponse { streams: vec![] }).into_response());
@@ -517,7 +577,7 @@ async fn resolve_streams_inner(
     let base_url = infer_public_base(headers, state.config.public_base_url.as_deref());
     match state
         .hub
-        .resolve_streams_with_config(&content, &base_url, user_cfg)
+        .resolve_streams_with_config(&content, &base_url, user_cfg, profile)
         .await
     {
         Ok((streams, _cache_hit, top_target_id)) => {

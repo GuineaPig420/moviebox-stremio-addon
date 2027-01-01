@@ -334,7 +334,7 @@ impl ProviderHub {
         content: &StremioContentId,
         base_url: &str,
     ) -> Result<(Vec<StremioStream>, bool, Option<String>)> {
-        self.resolve_streams_with_config(content, base_url, None).await
+        self.resolve_streams_with_config(content, base_url, None, None).await
     }
 
     pub async fn resolve_streams_with_config(
@@ -342,7 +342,10 @@ impl ProviderHub {
         content: &StremioContentId,
         base_url: &str,
         user_cfg: Option<&UserConfig>,
+        profile: Option<&crate::stream_profile::StreamProfile>,
     ) -> Result<(Vec<StremioStream>, bool, Option<String>)> {
+        use crate::stream_profile::StreamProfile;
+
         let (bundle, cache_hit) = self.resolve_bundle_swr(content).await?;
         let meta = self.cache.get_imdb_meta(&content.imdb_id, 30 * 24 * 3600);
         let meta_title = meta.as_ref().map(|m| m.title.as_str());
@@ -354,18 +357,52 @@ impl ProviderHub {
             None => bundle.streams,
         };
 
-        // Strict O(n) in-memory English-only audio guard (runs after fetch, before ranking/output).
-        let apply_en_guard = self.config.english_audio_only
-            && !self.config.hindi_only
-            && match user_cfg {
-                None => true,
-                Some(cfg) => cfg.audio == AudioPref::English,
-            };
-        let filtered_streams = if apply_en_guard {
-            filter_english_audio_only(filtered_streams, meta.as_ref(), &self.config)
-        } else {
-            filtered_streams
+        // Profile-based language filtering
+        let filtered_streams = match profile {
+            Some(StreamProfile::Indian) => {
+                // Indian profile: keep only Hindi audio streams
+                let hindi: Vec<_> = filtered_streams
+                    .into_iter()
+                    .filter(|s| {
+                        let lang = s.audio_language.to_ascii_lowercase();
+                        s.is_hindi || lang.contains("hindi") || lang.contains("hin")
+                    })
+                    .collect();
+                hindi
+            }
+            Some(StreamProfile::Anime) => {
+                // Anime profile: prefer Japanese audio, fall back to original/default
+                let japanese: Vec<_> = filtered_streams
+                    .iter()
+                    .filter(|s| {
+                        let lang = s.audio_language.to_ascii_lowercase();
+                        lang.contains("japanese") || lang.contains("jpn") || lang.contains("ja")
+                    })
+                    .cloned()
+                    .collect();
+                if japanese.is_empty() {
+                    // No Japanese audio found — return all streams (original language)
+                    filtered_streams
+                } else {
+                    japanese
+                }
+            }
+            Some(StreamProfile::English) | None => {
+                // English profile or no profile: apply existing English-only guard
+                let apply_en_guard = self.config.english_audio_only
+                    && !self.config.hindi_only
+                    && match user_cfg {
+                        None => true,
+                        Some(cfg) => cfg.audio == AudioPref::English,
+                    };
+                if apply_en_guard {
+                    filter_english_audio_only(filtered_streams, meta.as_ref(), &self.config)
+                } else {
+                    filtered_streams
+                }
+            }
         };
+
         let filtered_streams = filter_quality_first(filtered_streams, &self.config);
 
         let mut ranked = rank_streams_with_cap(
@@ -374,32 +411,37 @@ impl ProviderHub {
             self.config.max_file_size_bytes,
         );
 
-        let ranked = match user_cfg {
-            Some(cfg) => {
-                if cfg.audio != AudioPref::English && cfg.audio != AudioPref::All {
-                    ranked.sort_by(|a, b| {
-                        let sb = score_stream_for_webos_with_cap(
-                            b,
-                            &self.config.preferred_audio,
-                            self.config.max_file_size_bytes,
-                        ) + cfg.audio_bonus(b);
-                        let sa = score_stream_for_webos_with_cap(
-                            a,
-                            &self.config.preferred_audio,
-                            self.config.max_file_size_bytes,
-                        ) + cfg.audio_bonus(a);
-                        sb.cmp(&sa)
-                            .then_with(|| b.height.cmp(&a.height))
-                            .then_with(|| b.cdn_rank.cmp(&a.cdn_rank))
-                    });
+        // Skip hindi_only filtering when a profile is active (profile already handled language)
+        let ranked = if profile.is_some() {
+            ranked
+        } else {
+            match user_cfg {
+                Some(cfg) => {
+                    if cfg.audio != AudioPref::English && cfg.audio != AudioPref::All {
+                        ranked.sort_by(|a, b| {
+                            let sb = score_stream_for_webos_with_cap(
+                                b,
+                                &self.config.preferred_audio,
+                                self.config.max_file_size_bytes,
+                            ) + cfg.audio_bonus(b);
+                            let sa = score_stream_for_webos_with_cap(
+                                a,
+                                &self.config.preferred_audio,
+                                self.config.max_file_size_bytes,
+                            ) + cfg.audio_bonus(a);
+                            sb.cmp(&sa)
+                                .then_with(|| b.height.cmp(&a.height))
+                                .then_with(|| b.cdn_rank.cmp(&a.cdn_rank))
+                        });
+                    }
+                    match cfg.audio {
+                        AudioPref::All => ranked,
+                        AudioPref::Hindi => filter_preferred_hindi_streams(ranked, true),
+                        _ => filter_preferred_hindi_streams(ranked, self.config.hindi_only),
+                    }
                 }
-                match cfg.audio {
-                    AudioPref::All => ranked,
-                    AudioPref::Hindi => filter_preferred_hindi_streams(ranked, true),
-                    _ => filter_preferred_hindi_streams(ranked, self.config.hindi_only),
-                }
+                None => filter_preferred_hindi_streams(ranked, self.config.hindi_only),
             }
-            None => filter_preferred_hindi_streams(ranked, self.config.hindi_only),
         };
 
         let mut out = Vec::with_capacity(ranked.len());
