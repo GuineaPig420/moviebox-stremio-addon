@@ -15,14 +15,14 @@ pub fn release_quality_score(s: &ResolvedStream) -> u32 {
         100
     } else if text.contains("bluray") || text.contains("blu-ray") || text.contains("bdremux") {
         90
-    } else if text.contains("web-dl") || text.contains("webdl") {
+    } else if text.contains("hdrip") {
         80
+    } else if text.contains("web-dl") || text.contains("webdl") {
+        75
     } else if text.contains("webrip") || text.contains("web-rip") {
         70
     } else if text.contains("bdrip") || text.contains("brrip") {
         60
-    } else if text.contains("hdrip") {
-        50
     } else if text.contains("hdtv") {
         40
     } else if text.contains("cam") || text.contains("hdcam") || text.contains("telesync") {
